@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import { apiUser, audit, handler, HttpError } from '@/lib/auth';
 
 type MapIn = { bank: number; map: Record<string, unknown> | null };
-type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string };
+type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string; split?: { bu: string; dept: string; pct: number }[] | null };
 type PayIn = { id: string; bank?: number | null } & Record<string, unknown>;
 const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int']);
 
@@ -24,7 +24,7 @@ export const POST = handler(async (req) => {
         ON CONFLICT (bank_id) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()`;
     }
     for (const c of cards) {
-      const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '' };
+      const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '', split: c.split ?? null };
       await tx`UPDATE fin_card SET paid = ${c.paid ?? null}, data = data || ${tx.json(data)}, updated_by = ${user.id}, updated_at = now() WHERE id = ${c.id}`;
     }
     for (const p of pays) {
