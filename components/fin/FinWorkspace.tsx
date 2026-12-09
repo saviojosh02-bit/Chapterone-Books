@@ -50,7 +50,7 @@ export default function FinWorkspace({ view, acct, openImport }: { view: 'bankin
         root.innerHTML = `<style>${FIN_CSS}</style>${SHELL}`;
         const api = {
           save: (out: unknown) => fetch('/api/fin/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).then(asJson),
-          importFile: (f: File, grp: string) => { const fd = new FormData(); fd.append('file', f); fd.append('grp', grp); return fetch('/api/fin/import', { method: 'POST', body: fd }).then(asJson); },
+          importFile: (f: File, grp: string, kind: string) => { const fd = new FormData(); fd.append('file', f); fd.append('grp', grp); fd.append('kind', kind); return fetch('/api/fin/import', { method: 'POST', body: fd }).then(asJson); },
           reload: () => setNonce((n) => n + 1),
         };
         stop = startFin(root, prepare(raw), view, api, { acct, openImport: openImport && nonce === 0 });

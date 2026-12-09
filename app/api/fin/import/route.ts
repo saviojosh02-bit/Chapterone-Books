@@ -17,10 +17,18 @@ export const POST = handler(async (req) => {
   try { wb = readBook(await file.arrayBuffer()); } catch { throw new HttpError(400, 'Could not read this file — upload the Excel (.xlsx) file'); }
   const done: string[] = [];
 
-  const payroll = parsePayroll(wb);
-  const cardSheet = parseCardSheet(wb);
-  const bank = payroll ? null : parseBank(wb);
-  const cardStmt = payroll || bank ? null : parseCardStatement(wb, grp);
+  const kind = String(form.get('kind') ?? '');
+  const payroll = kind === 'payroll' ? parsePayroll(wb) : null;
+  const cardSheet = kind === 'payroll' ? parseCardSheet(wb) : null;
+  const bank = kind === 'bank' ? parseBank(wb) : null;
+  const cardStmt = kind === 'card' ? parseCardStatement(wb, grp) : null;
+  const WRONG: Record<string, string> = {
+    bank: 'This file does not look like a Federal Bank statement (no Date · Withdrawals · Deposits columns). Check the statement type you picked.',
+    card: 'This file does not look like a credit card statement (no Date · Transaction Details · Amount columns). Check the statement type you picked.',
+    payroll: 'This workbook has no PAYROLL REGISTER sheet. Check the statement type you picked.',
+  };
+  if (!WRONG[kind]) throw new HttpError(400, 'Pick which statement you are uploading');
+  if ((kind === 'bank' && !bank) || (kind === 'card' && !cardStmt) || (kind === 'payroll' && !payroll)) throw new HttpError(400, WRONG[kind]);
 
   if (bank) {
     let added = 0;

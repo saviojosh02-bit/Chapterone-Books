@@ -450,7 +450,7 @@ th { font-weight: 500; }
 .rv2-km { margin-top: 10px; }
 .rv2-km > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .rv2-km > div:last-child { border-bottom: 0; }
-.rv2-km span { color: var(--muted); font-size: 13.5px; }
+.rv2-km span { color: var(--ink); font-size: 13.5px; }
 .rv2-km b { text-align: right; font-weight: 500; font-size: 15px; font-variant-numeric: tabular-nums; }
 .rv2-km small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .tn-logo { height: 44px; width: auto; display: block; }
