@@ -296,6 +296,10 @@ INSERT INTO business_units (name, sort) VALUES
   ('Chapterone',1),('Connectadot',2),('Artico',3),('Clefverse',4),('Pitone',5)
 ON CONFLICT (name) DO NOTHING;
 
+-- Revenue verticals: Chapterone is the parent company and does not bill, so it is not a revenue business unit.
+ALTER TABLE business_units ADD COLUMN IF NOT EXISTS earns_revenue boolean NOT NULL DEFAULT true;
+UPDATE business_units SET earns_revenue = false WHERE name = 'Chapterone' AND earns_revenue;
+
 INSERT INTO departments (name, sort) VALUES
   ('Tutor Cost',1),('Core Team',2),('Tech',3),('Ads',4),('Marketing',5),('Sales',6),
   ('Operations',7),('Finance',8),('HR',9),('Administration',10),('R&D',11),('Internal Expense',12),('Other',13)

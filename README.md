@@ -41,3 +41,15 @@ The rules are in `db/schema.sql`, in the views `v_accrual_lines`, `v_cash_paid_l
 
 - Spreadsheets are parsed in the browser with SheetJS. The version installed from npm (0.18.5) has published advisories. To use the patched build, run `npm i https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`.
 - Every change is recorded in `audit_log`.
+
+## Run it on your own computer
+
+1. Install Node 20+ and PostgreSQL (or use any empty Postgres database, including a free Supabase one).
+2. `cp .env.example .env.local` and fill in:
+   - `DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/books`
+   - `SHARED_LOGIN_EMAIL=chapteroneacademy@gmail.com`
+   - `SHARED_LOGIN_HASH=` a bcrypt hash of the shared password: `node -e "console.log(require('bcryptjs').hashSync('YOUR PASSWORD',10))"` (run after `npm install`)
+3. `createdb books` (skip for Supabase), then `npm install`.
+4. `npm run dev`. The tables are created automatically on first start via `node scripts/migrate.mjs`; if not, run it once yourself.
+5. Open http://localhost:3000 and sign in.
+6. Optional: `psql "$DATABASE_URL" -f db/demo-revenue.sql` loads fictional revenue so the dashboard has something to show. Do not do this on the live database.

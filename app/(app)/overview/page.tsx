@@ -43,7 +43,7 @@ export default async function Overview({ searchParams }: { searchParams: SP }) {
           <div className="label">Bank deposits</div><div className="value">{money(s.deposits, { whole: true })}</div>
           <div className="sub">{s.depositsUnclassifiedCount ? `${s.depositsUnclassifiedCount} not yet classified` : 'All classified'}</div></Link>
       </div>
-      {notEntered && <p className="muted small">Revenue for {monthLabel(month)} hasn’t been entered yet. <Link href={`/revenue/entry${q}`}>Enter it</Link>.</p>}
+      {notEntered && <p className="muted small">Revenue for {monthLabel(month)} hasn’t been entered yet. <Link href="/revenue">Enter it</Link>.</p>}
 
       <h2 className="section" style={{ marginBottom: 10 }}>Expenses &amp; bank</h2>
       <div className="grid g4">

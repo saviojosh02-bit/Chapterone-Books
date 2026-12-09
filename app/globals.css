@@ -186,3 +186,54 @@ input.dirty { border-color: var(--sky); background: var(--sky-50); }
 .mt { margin-top: 14px; }
 .nowrap { white-space: nowrap; }
 details summary { cursor: pointer; font-weight: 600; color: var(--navy); }
+
+/* Revenue dashboard */
+.circle.plus-on { background: var(--navy); border-color: var(--navy); color: #fff; cursor: pointer; }
+.rv h1 { font-size: 21px; }
+.rv h2 { font-size: 15px; font-weight: 700; }
+.rv-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.rv-filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.rv-filters select { min-width: 140px; }
+.rv-g2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+.rv-g2 .card + .card { margin-top: 0; }
+@media (max-width: 1000px) { .rv-g2 { grid-template-columns: 1fr; } }
+.rv-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+.rv-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.rv-hl { margin-top: 8px; }
+.rv-hl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 0; border-bottom: 1px solid #E8ECF4; }
+.rv-hl > div:last-child { border-bottom: 0; }
+.rv-hl span { color: var(--ink-2); font-size: 12.5px; }
+.rv-hl b { text-align: right; font-variant-numeric: tabular-nums; }
+.rv-hl small { display: block; font-weight: 600; color: var(--muted); font-size: 11px; }
+.rv-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+@media (max-width: 760px) { .rv-split { grid-template-columns: 1fr; } }
+.rv-sp { background: #F5F7FC; border-radius: 14px; padding: 14px 16px; }
+.rv-sp-t { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.rv-sp-t b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+.rv-sb { display: flex; height: 30px; border-radius: 9px; overflow: hidden; margin-top: 10px; background: #E8ECF6; }
+.rv-sb div { display: flex; align-items: center; padding: 0 10px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; min-width: 0; }
+.rv-sb .e1 { background: var(--sky); color: #0b2a6b; }
+.rv-sb.thin { height: 18px; margin: 0; border-radius: 6px; background: none; }
+.rv-sb.thin div { padding: 0; }
+.rv-sl { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-2); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.rv-bur { display: grid; grid-template-columns: 130px minmax(0, 1fr) 130px 90px 110px; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid #E8ECF4; }
+.rv-bur:last-child { border-bottom: 0; }
+.rv-bur.h { font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 16px 0 6px; }
+.rv-bur .nm { font-weight: 700; }
+.rv-bur .r { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+@media (max-width: 760px) { .rv-bur { grid-template-columns: 100px minmax(0, 1fr) 110px; } .rv-bur .hide { display: none; } }
+tr.rv-cur td { background: #EEFAFF; }
+.rv-scrim { position: fixed; inset: 0; background: rgba(20, 27, 51, .35); z-index: 40; }
+.rv-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); background: #fff; z-index: 41; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(20, 27, 51, .18); }
+.rv-ph { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid #E8ECF4; }
+.rv-ph h2 { font-size: 18px; font-weight: 700; margin: 0; }
+.rv-x { border: 0; background: #F2F4F8; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+.rv-pb { padding: 18px 22px; overflow: auto; flex: 1; }
+.rv-pf { display: flex; gap: 8px; padding: 14px 22px; border-top: 1px solid #E8ECF4; }
+.rv-steps { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.rv-steps span { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px; background: #F2F4F8; font-weight: 700; font-size: 13px; color: var(--muted); }
+.rv-steps i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 12px; }
+.rv-steps .on { background: var(--navy); color: #fff; }
+.rv-steps .on i { color: var(--navy); }
+.rv-steps .done { background: var(--ok-50); color: var(--ok); }
+.rv-panel input.amt { width: 150px; }
