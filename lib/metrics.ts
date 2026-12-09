@@ -16,7 +16,7 @@ export type Summary = Awaited<ReturnType<typeof summary>>;
 
 /** All headline figures for a period. Filters are applied where they make sense for each figure. */
 export async function summary(p: Period, fl: Filters = {}) {
-  const [rev] = await sql`
+  const pRev = sql`
     SELECT coalesce(sum(invoices_raised),0)::numeric AS invoices,
            coalesce(sum(cash_received),0)::numeric AS cash,
            count(invoices_raised)::int AS invoices_entered,
@@ -28,19 +28,18 @@ export async function summary(p: Period, fl: Filters = {}) {
     FROM revenue_entries
     WHERE month >= ${p.from} AND month < ${p.to} ${where(fl, { entity: 'entity_id', bu: 'bu_id' })}`;
 
-  const accruedBySource = await sql<{ source: string; amount: number }[]>`
+  const pAcc = sql<{ source: string; amount: number }[]>`
     SELECT source, coalesce(sum(amount),0)::numeric AS amount FROM v_accrual_lines
     WHERE accrual_month >= ${p.from} AND accrual_month < ${p.to}
       ${where(fl, { entity: 'entity_id', bu: 'bu_id', dept: 'department_id' })}
     GROUP BY source`;
-  const accrued = accruedBySource.reduce((s, r) => s + r.amount, 0);
 
-  const [cash] = await sql`
+  const pCash = sql`
     SELECT coalesce(sum(amount),0)::numeric AS paid FROM v_cash_paid_lines
     WHERE paid_date >= ${p.from} AND paid_date < ${p.to}
       ${where(fl, { entity: 'entity_id', bu: 'bu_id', dept: 'department_id', bank: 'bank_account_id' })}`;
 
-  const [dep] = await sql`
+  const pDep = sql`
     SELECT coalesce(sum(bt.amount),0)::numeric AS deposits,
            coalesce(sum(bt.amount) FILTER (WHERE bt.category='operating_income'),0)::numeric AS operating_income,
            coalesce(sum(bt.amount) FILTER (WHERE bt.category IS NULL),0)::numeric AS unclassified,
@@ -49,7 +48,7 @@ export async function summary(p: Period, fl: Filters = {}) {
     WHERE bt.amount > 0 AND bt.txn_date >= ${p.from} AND bt.txn_date < ${p.to}
       ${where(fl, { entity: 'ba.entity_id', bank: 'bt.bank_account_id' })}`;
 
-  const [wd] = await sql`
+  const pWd = sql`
     SELECT coalesce(sum(outflow),0)::numeric AS outflow, coalesce(sum(operating),0)::numeric AS operating,
            coalesce(sum(non_operating),0)::numeric AS non_operating, coalesce(sum(internal_transfer),0)::numeric AS internal_transfer,
            coalesce(sum(unmapped),0)::numeric AS unmapped,
@@ -58,7 +57,7 @@ export async function summary(p: Period, fl: Filters = {}) {
     FROM v_withdrawal_split
     WHERE txn_date >= ${p.from} AND txn_date < ${p.to} ${where(fl, { entity: 'entity_id', bank: 'bank_account_id' })}`;
 
-  const [card] = await sql`
+  const pCard = sql`
     SELECT coalesce(sum(CASE WHEN ct.txn_type='purchase' THEN ct.amount END),0)::numeric AS purchases,
            coalesce(sum(CASE WHEN ct.txn_type='refund' THEN ct.amount END),0)::numeric AS refunds,
            coalesce(sum(CASE WHEN ct.txn_type='payment' THEN ct.amount END),0)::numeric AS payments,
@@ -67,6 +66,10 @@ export async function summary(p: Period, fl: Filters = {}) {
            count(*) FILTER (WHERE ct.category IS NULL AND ct.txn_type <> 'payment')::int AS unmapped_count
     FROM card_transactions ct JOIN card_accounts ca ON ca.id = ct.card_account_id
     WHERE ct.txn_date >= ${p.from} AND ct.txn_date < ${p.to} ${where(fl, { entity: 'ca.entity_id' })}`;
+
+  // Independent queries: run together so the page pays for one database round trip, not six.
+  const [[rev], accruedBySource, [cash], [dep], [wd], [card]] = await Promise.all([pRev, pAcc, pCash, pDep, pWd, pCard]);
+  const accrued = accruedBySource.reduce((s, r) => s + r.amount, 0);
 
   const bySrc = (s: string) => accruedBySource.find((r) => r.source === s)?.amount ?? 0;
   return {

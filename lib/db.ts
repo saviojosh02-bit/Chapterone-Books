@@ -14,7 +14,7 @@ function make() {
   if (!cfg) throw new Error('DATABASE_URL is not set');
   return postgres(cfg.url, {
     ssl: cfg.ssl,
-    max: process.env.VERCEL ? 3 : 10,
+    max: process.env.VERCEL ? 6 : 10,
     idle_timeout: 20,
     prepare: false, // compatible with pooled (pgbouncer) connections
     onnotice: () => {},
