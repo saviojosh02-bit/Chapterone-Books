@@ -20,12 +20,12 @@ export default function TopNav({ user, awaiting }: { user: { name: string; email
   const on = (m: string[]) => m.some((p) => path === p || path.startsWith(p + '/'));
   const first = (user.name || user.email.split('@')[0]).split(' ')[0];
   const name = first.charAt(0).toUpperCase() + first.slice(1);
-  const initials = (user.name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   async function signOut() { await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = '/login'; }
   return (
     <header className="tn">
       <Link href="/overview" className="tn-hello" aria-label="Chapterone Books home">
-        <span className="tn-av" aria-hidden>{initials}</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <span className="tn-logo"><img src="/logo-navy.png" alt="Chapterone Academy" /></span>
         <span>Hello, {name}</span>
       </Link>
       <nav className="tn-nav" aria-label="Main menu">

@@ -79,6 +79,11 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
   const R = 70, C = 2 * Math.PI * R;
   const short2 = (y: number) => `FY ${String(y).slice(2)}-${String((y + 1) % 100).padStart(2, '0')}`;
   const pshort = m ? ml(m) : q ? `Q${q} ${short2(fy)}` : short2(fy);
+  const EntSplit = ({ k, light }: { k: 'inv' | 'cash'; light?: boolean }) => (
+    <div className={`rv2-split ${light ? 'light' : ''}`}>
+      {entities.map((e, i) => <span key={e.id}><i style={{ background: i ? SKY : NAVY }} />{e.short_name} <b>{W0(Ea[i]?.[k])}</b></span>)}
+    </div>
+  );
   const openEntry = () => window.dispatchEvent(new Event('revenue-entry:open'));
 
   return (
@@ -106,6 +111,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
           <div className="rv2-k">Billed · accrual</div>
           <div className="rv2-big">{t.inv == null ? 'Not entered' : W0(t.inv)}</div>
           <GChip g={gB} />
+          {!ent && <EntSplit k="inv" />}
           <div className="rv2-row end">
             <div className="rv2-acts">
               <button type="button" className="btn" onClick={openEntry}>＋ Monthly entry</button>
@@ -119,6 +125,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
           <div>
             <div className="rv2-k">Money received in {pshort}</div>
             <div className="rv2-big sm">{t.cash == null ? 'Not entered' : W0(t.cash)} <GChip g={gC} light /></div>
+            {!ent && <EntSplit k="cash" light />}
           </div>
           <div className="rv2-tiles">
             <div><span>Collection rate</span><b>{pct(cr)}</b></div>

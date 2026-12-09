@@ -452,3 +452,11 @@ th { font-weight: 500; }
 .rv2-km span { color: var(--muted); font-size: 13.5px; }
 .rv2-km b { text-align: right; font-weight: 500; font-size: 15px; font-variant-numeric: tabular-nums; }
 .rv2-km small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.tn-logo { height: 44px; width: auto; display: block; }
+.rv2-split { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.rv2-split i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.rv2-split b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 2px; }
+.rv2-split.light { color: var(--deep); position: relative; z-index: 1; margin-top: 6px; }
+.rv2-split.light b { color: var(--deep); }
+.tn-logo { width: 56px; height: 56px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(19,41,111,.08); }
+.tn-logo img { width: 40px; height: auto; display: block; }
