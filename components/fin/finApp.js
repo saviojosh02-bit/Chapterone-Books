@@ -425,7 +425,6 @@ function expenses(){
   return V6.shell(`
   ${V6.head('Expenses',`<span class="live6"><i></i>${UPD}</span><span>${scopeL} · ${acc?'accrual — the month the cost belongs to':'cash — the month money left the bank'}</span><span>${period}</span>`,
     `${V6.seg([['accrual','Accrual'],['cash','Cash']],'basis',S.basis)}<div class="filters">${sel('f-m','Month',monthOpts,S.m,!!S.m)}</div>${startBtn().replace('class="btn"','class="b6"')}`)}
-  ${remarks('expenses')}
   <div class="tl6">
     ${V6.tile(scopeL,W(tot),ci6>0?V6.delta(sT[ci6],sT[pj6],0):'',`avg ${V6.s2(tot/nM)} a month · GST ${W(sum(cur,l=>l.gst||0))}`)}
     ${V6.tile('Payroll',W(kind('pay')),ci6>0?V6.delta(sP[ci6],sP[pj6],0):'',`${pct(kind('pay')/(op||1))} of operating`)}
@@ -436,6 +435,7 @@ function expenses(){
     <div class="sec6r">${V6.legend([{n:'Accrual',c:'#2B4BB8',v:W(aT)},{n:'Cash paid',c:'#B8BEC9',v:W(cT)},{n:'Gap',c:'#F59E0B',v:`${aT-cT>=0?'+':'−'}${W(Math.abs(aT-cT))}`}])}<span class="tag6">${scopeL}</span></div>
     ${V6.chart(MONTHS.map(mm),{n:'Accrual',c:'#2B4BB8',v:sA},{n:'Cash paid',c:'#B8BEC9',v:sC},null)}
     <div class="muted small">A gap between the lines is money paid in one month for cost that belongs to another — e.g. October salaries paid in November.</div></div>
+  ${remarks('expenses')}
   <div class="sec6" id="tables"><div class="sec6h"><h2>Breakdown</h2><div class="sec6t">${tabs('etab',[['month','Month'],['dept','Department'],['cat','Category'],['bu','Vertical'],['gst','GST']])}</div></div>
     <div class="tw"><table class="tb6"><thead><tr>${th.map((h,i)=>`<th class="${i?'num':''}">${h}</th>`).join('')}</tr></thead><tbody>${tr.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'num':''}">${i?c:`<b>${c}</b>`}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${th.length}" class="muted">Nothing mapped in this period yet.</td></tr>`}</tbody></table></div></div>
     <div class="sec6"><div class="sec6h"><h2>Month-wise summary</h2></div>
@@ -470,7 +470,6 @@ function card(){
   const pages=Math.max(1,Math.ceil(rows.length/20));S.cpage=Math.min(S.cpage||0,pages-1);const pgr=rows.slice().reverse().slice(S.cpage*20,S.cpage*20+20);S._del={kind:'card',ids:rows.map(c=>c.id),n:rows.length,mapped:rows.filter(c=>c.bu&&c.dept).length};
   return V6.shell(`
   ${V6.head('Banking',`<span class="live6"><i></i>${CARD.length?`Statements ${ml(CARD.reduce((m,c)=>c.d<m?c.d:m,'9999').slice(0,7))} – ${ml(CARD.reduce((m,c)=>c.d>m?c.d:m,'').slice(0,7))}`:'No card statement imported yet'}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="importcard">＋ Import statement</button>`)}
-  ${remarks('card')}
   <div class="tl6">
     ${V6.tile('Net card spend',W(netc),ci6>0?V6.delta(sN[ci6],sN[pi6],0):'',`avg ${V6.s2(netc/nM)} a month`)}
     ${V6.tile('Purchases',W(pur),'',`${nC} charges`)}
@@ -480,6 +479,7 @@ function card(){
   <div class="sec6"><div class="sec6h"><h2>Card spend</h2></div>
     <div class="sec6r">${V6.legend([{n:'Net card spend',c:'#2B4BB8',v:W(netc)},{n:'Paid from Federal Bank',c:'#B8BEC9',v:W(sum(sB,x=>x))}])}<span class="tag6">${PERIOD}</span></div>
     ${V6.chart(MONTHS.map(mm),{n:'Net card spend',c:'#2B4BB8',v:sN},{n:'Paid from bank',c:'#B8BEC9',v:sB},cnt)}</div>
+  ${remarks('card')}
   <div class="sec6"><div class="sec6h"><h2>Statements</h2><div class="sec6t"><button class="b6" type="button" data-act="recon">⇄ Reconcile statements with bank</button></div></div>
     <div class="p6sub" style="margin-top:6px">Card bills are paid in bulk from Federal Bank. Reconcile links each statement total to the bank payment(s) that settled it — auto-match, split one payment across statements, or pay one statement in parts. To map a card transaction to a department, click it in the list below.</div>
     <div class="tw"><table class="tb6"><thead><tr><th>Statement</th><th class="num">Txns</th><th class="num">Card total</th><th class="num">Paid from bank</th><th class="num">Balance</th><th>Bank payment</th><th>Status</th></tr></thead><tbody>
@@ -528,7 +528,6 @@ function payroll(){
   ${V6.head('Payroll',`<span class="live6"><i></i>Register as uploaded · ${fyAll.length} payslips</span><span>${hist?'FY 2025-26 · historical register':'FY 2026-27 · linked to bank'}</span><span>${period}</span>`,
     `${V6.seg([['FY26-27','FY 2026-27'],['FY25-26','FY 2025-26']],'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
   ${hist?'<div class="note6">FY 2025-26 is kept as the historical register. Linking to the bank starts from April 2026.</div>':''}
-  ${remarks('payroll')}
   <div class="tl6">
     ${V6.tile('Gross pay',W(gross),cm&&pv?V6.delta(cm.g,pv.g,0):'',`${all.length} payslips · ${new Set(all.map(p=>p.sid)).size} people`)}
     ${V6.tile('Net payable',W(net),cm&&pv?V6.delta(cm.n,pv.n,0):'',`after ${W(ded)} deductions`)}
@@ -538,6 +537,7 @@ function payroll(){
   <div class="sec6"><div class="sec6h"><h2>Payroll by month</h2></div>
     <div class="sec6r">${V6.legend([{n:'Gross pay',c:'#2B4BB8',v:W(gross)},{n:'Net payable',c:'#B8BEC9',v:W(net)}])}<span class="tag6">${S.pfy.replace('FY','FY ')}</span></div>
     ${V6.chart(months.map(mm),{n:'Gross pay',c:'#2B4BB8',v:mser.map(x=>x.g)},{n:'Net payable',c:'#B8BEC9',v:mser.map(x=>x.n)},mser.map(x=>x.h))}</div>
+  ${remarks('payroll')}
   <div class="sec6" id="tables"><div class="sec6h"><h2>${S.ptab==='reg'?'Payslips':'Employees'}</h2><div class="sec6t">${tabs('ptab',[['reg','Register'],['emp','Employees · advances']])}${S.ptab==='reg'&&rows.length?`<button class="b6 ghost" type="button" data-delshown style="color:#B42318">Delete ${rows.length} shown</button>`:''}
       ${S.ptab==='reg'?`<label class="sel" for="p-st"><span>Status</span><select id="p-st">${[['all','All'],['paid','Linked'],['part','Part paid'],['open','Not linked'],['nc','Not considered']].map(([k,l])=>`<option value="${k}"${S.pst===k?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
       <label class="sel txt" for="p-q"><span>Search</span><input id="p-q" value="${esc(S.pq)}" placeholder="Name or staff ID"></label></div></div>
@@ -562,10 +562,12 @@ function payroll(){
     foot:`<button class="b6 ghost" type="button" data-exp6="pay">Export</button>${hist?'':`<span class="muted small">${mt} of ${cons.length} linked to bank</span>`}`}));
 }
 
-const remarks=page=>`<div class="sec6" style="margin:0 0 12px"><div class="p6sub" style="margin:0 0 4px"><b>Important remarks</b> · visible to everyone using this page</div><textarea data-rm="${page}" placeholder="Type anything important to remember for this page…" style="width:100%;min-height:52px;border:1px solid #F1E3B0;background:#FFFBEA;border-radius:12px;padding:10px 12px;font:inherit;resize:vertical">${esc(NOTES[page]||'')}</textarea>${flagList(page)}</div>`;
+const remarks=page=>{const l=flagList(page);return l?`<div class="sec6"><div class="sec6h"><h2>Important</h2><span class="tag6">${l.n} marked</span></div>${l.h}</div>`:''};
 const flagBtn=(k,id)=>{const on=FLAGS[k+':'+id]!=null;return `<button type="button" data-flag="${k}:${id}" title="${on?'Important — click to edit the note':'Mark important'}" style="border:0;background:none;cursor:pointer;font-size:15px;line-height:1;padding:0 6px 0 0;color:${on?'#E0A800':'#C9CDD6'}">${on?'★':'☆'}</button>`};
-function flagTitle(key){const[k,id]=key.split(':');try{if(k==='bank'){const b=BANK[+id-1];return `${fd(b.d)} · ${V6.payee(b)} · ${W2(b.wd||b.dep||0)}`}if(k==='card'){const c=CARDX[id];return `${fd(c.d)} · ${merch(c)} · ${W2(c.dr||c.cr)}`}const p=PAYX[id];return `Payroll · ${p.name}`}catch(e){return key}}
-const flagList=page=>{const pre={bank:'bank:',card:'card:',payroll:'pay:'}[page],ks=Object.keys(FLAGS).filter(k=>!pre||k.startsWith(pre));return ks.length?`<div style="margin-top:8px;display:grid;gap:6px">${ks.map(k=>`<button type="button" data-flag="${k}" style="text-align:left;border:1px solid #F1E3B0;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit"><span style="color:#E0A800">★</span> <b>${esc(flagTitle(k))}</b><div class="small muted" style="white-space:pre-wrap">${esc(FLAGS[k])}</div></button>`).join('')}</div>`:''};
+function flagParts(key){const[k,id]=key.split(':');try{if(k==='bank'){const b=BANK[+id-1];return{k:'Bank',d:fd(b.d),w:V6.payee(b),a:(b.dep?'+':'−')+W2(b.wd||b.dep||0)}}if(k==='card'){const c=CARDX[id];return{k:'Card',d:fd(c.d),w:merch(c),a:(c.cr?'+':'−')+W2(c.dr||c.cr)}}const p=PAYX[id];return{k:'Payroll',d:ml(p.m),w:p.name,a:W2(p.net||0)}}catch(e){return{k:'',d:'',w:key,a:''}}}
+function flagTitle(key){const x=flagParts(key);return `${x.d} · ${x.w} · ${x.a}`}
+const flagList=page=>{const pre={bank:'bank:',card:'card:',payroll:'pay:'}[page],ks=Object.keys(FLAGS).filter(k=>!pre||k.startsWith(pre));if(!ks.length)return '';
+  return {n:ks.length,h:`<div style="background:#fff;border:1px solid #EEF0F5;border-radius:16px;overflow:hidden">${ks.map((k,i)=>{const x=flagParts(k);return `<button type="button" data-flag="${k}" style="display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:start;width:100%;text-align:left;border:0;${i?'border-top:1px solid #EEF0F5;':''}background:none;padding:14px 16px;cursor:pointer;font:inherit"><span style="width:30px;height:30px;border-radius:50%;background:#FFF4D6;color:#D99A00;display:grid;place-items:center;font-size:15px">★</span><span style="min-width:0"><b style="display:block">${esc(x.w)}</b><span class="small muted">${esc(x.k)} · ${esc(x.d)}</span><span style="display:block;margin-top:6px;color:#3B4252;white-space:pre-wrap">${esc(FLAGS[k])}</span></span><b style="white-space:nowrap">${esc(x.a)}</b></button>`}).join('')}</div>`}};
 function flagDrawer(key){const cur=FLAGS[key],[k,id]=key.split(':');
   openDrawer('Mark important',esc(flagTitle(key)),()=>{$('dbody').innerHTML=`<div class="lbl">Why is this important?</div><textarea id="f-note" placeholder="e.g. invoice pending, check GST, possible duplicate…">${esc(cur||'')}</textarea><div class="small muted" style="margin-top:8px">Marked items are listed under Important remarks on this page.</div>`;
     $('dfoot').innerHTML=`${cur!=null?'<button class="btn ghost" type="button" data-fdel>Remove mark</button>':''}<button class="btn ghost" type="button" data-fopen>Open transaction</button><span style="flex:1"></span><button class="btn" type="button" data-fsave>${cur!=null?'Save':'Mark important'}</button>`});
@@ -704,7 +706,6 @@ function bankingPro(){
   const accts=sel('f-acct','Account',[['bank','Federal Bank ··6093'],['card','YES Bank credit card']],S.acct,1)+sel('f-fy','Fiscal year',fyOpts,S.bfy,1)+sel('f-m','Month',[['','All months'],...bMonths.map(m=>[m,ml(m)])],S.m,!!S.m);
   return V6.shell(`
   ${V6.head('Banking',`<span class="live6"><i></i>${UPD}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="import">＋ Import statement</button>`)}
-  ${remarks('bank')}
   <div class="tl6 three">
     ${V6.tile('Deposits',W(dep),cM&&pM?V6.delta(cM.dep,pM.dep,1):'',`${drs.length} credits`)}
     ${V6.tile('Withdrawals',W(wd),cM&&pM?V6.delta(cM.wd,pM.wd,0):'',`${wdr.length} debits`)}
@@ -713,6 +714,7 @@ function bankingPro(){
   <div class="sec6"><div class="sec6h"><h2>Cash flow</h2></div>
     <div class="sec6r">${V6.legend([{n:'Deposits',c:'#2B4BB8',v:W(dep),d:cM&&pM?V6.delta(cM.dep,pM.dep,1):''},{n:'Withdrawals',c:'#B8BEC9',v:W(wd),d:cM&&pM?V6.delta(cM.wd,pM.wd,0):''}])}<span class="tag6">${fyLabel(S.bfy)}</span></div>
     ${V6.chart(bMonths.map(mm),{n:'Deposits',c:'#2B4BB8',v:M.map(x=>x.dep)},{n:'Withdrawals',c:'#B8BEC9',v:M.map(x=>x.wd)},cnt)}</div>
+  ${remarks('bank')}
   <div class="sec6" id="tables"><div class="sec6h"><h2>Transactions</h2><div class="sec6t"><div class="sg6">${[['all','All'],['dep','Deposits'],['wd','Withdrawals']].map(([k,l])=>`<button type="button" data-dir="${k}" class="${S.dir===k?'on':''}">${l}${k==='wd'&&nUn?`<span class="bd6" data-unm="1" title="${nUn} withdrawals not mapped yet — click to show them">${nUn}</span>`:''}</button>`).join('')}</div>
       <label class="sel" for="f-st"><span>Status</span><select id="f-st">${stOpts.map(([k,l])=>`<option value="${k}"${S.st===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="sel" for="f-sort"><span>Sort</span><select id="f-sort">${[['new','Newest first'],['old','Oldest first'],['hi','Amount: high to low'],['lo','Amount: low to high']].map(([k,l])=>`<option value="${k}"${(S.sort||'new')===k?' selected':''}>${l}</option>`).join('')}</select></label>
