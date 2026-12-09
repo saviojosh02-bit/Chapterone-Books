@@ -10,5 +10,9 @@ export default function PlusButton() {
     <button type="button" className="circle plus-on" aria-label="Add monthly revenue entry" title="Monthly entry"
       onClick={() => window.dispatchEvent(new Event('revenue-entry:open'))}><Icon name="plus" size={16} /></button>
   );
-  return <Link href="/bank/statements" className="circle" aria-label="Upload a statement" title="Upload a statement"><Icon name="plus" size={16} /></Link>;
+  if (['/bank', '/expenses', '/payroll'].some((p) => path === p)) return (
+    <button type="button" className="circle" aria-label="Import a statement or the payroll register" title="Import a file"
+      onClick={() => window.dispatchEvent(new Event('fin:import'))}><Icon name="plus" size={16} /></button>
+  );
+  return <Link href="/bank?import=1" className="circle" aria-label="Import a statement" title="Import a file"><Icon name="plus" size={16} /></Link>;
 }

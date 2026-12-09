@@ -10,7 +10,7 @@ export const POST = handler(async (req) => {
   if (confirm !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm');
   const counts: Record<string, number> = {};
   await sql.begin(async (tx) => {
-    for (const t of ['allocations', 'accrual_payments', 'card_settlements', 'bank_transactions', 'card_transactions',
+    for (const t of ['fin_bank_map', 'fin_card', 'fin_payslip', 'fin_bank', 'allocations', 'accrual_payments', 'card_settlements', 'bank_transactions', 'card_transactions',
       'statement_imports', 'accrued_expenses', 'revenue_entries'] as const) {
       const r = await tx`DELETE FROM ${tx(t)}`;
       counts[t] = r.count;

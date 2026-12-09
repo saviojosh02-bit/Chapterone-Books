@@ -9,8 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && !process.env.POSTGRES_URL_NON_POOLING) return <DbMissing />;
   const [user, [{ n }]] = await Promise.all([requireUser(), sql`
-    SELECT ((SELECT count(*) FROM bank_transactions WHERE amount < 0 AND category IS NULL)
-          + (SELECT count(*) FROM card_transactions WHERE txn_type <> 'payment' AND category IS NULL))::int AS n`]);
+    SELECT (SELECT count(*) FROM fin_bank b WHERE b.wd > 0 AND NOT EXISTS (SELECT 1 FROM fin_bank_map m WHERE m.bank_id = b.id))::int AS n`]);
   return (
     <div className="app">
       <div className="frame">

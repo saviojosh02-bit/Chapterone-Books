@@ -9,6 +9,7 @@ const NAV = [
   { href: '/revenue', label: 'Revenue', match: ['/revenue'] },
   { href: '/expenses', label: 'Expenses', match: ['/expenses'] },
   { href: '/bank', label: 'Banking', match: ['/bank', '/cards'] },
+  { href: '/payroll', label: 'Payroll', match: ['/payroll'] },
   { href: '/reports', label: 'Reports', match: ['/reports'] },
 ];
 
@@ -31,12 +32,12 @@ export default function TopNav({ user, awaiting }: { user: { name: string; email
       </Link>
       <nav className="tn-nav" aria-label="Main menu">
         {NAV.map((n) => (
-          <Link key={n.href} href={`${n.href}${n.href === '/revenue' ? '' : q}`} className={on(n.match) ? 'on' : ''} aria-current={on(n.match) ? 'page' : undefined}>{n.label}</Link>
+          <Link key={n.href} href={`${n.href}${['/overview', '/reports'].includes(n.href) ? q : ''}`} className={on(n.match) ? 'on' : ''} aria-current={on(n.match) ? 'page' : undefined}>{n.label}</Link>
         ))}
       </nav>
       <div className="tn-act">
         <PlusButton />
-        {path.startsWith('/expenses') && <Link href="/expenses?tab=queue&scope=all-months" className="tn-pill" title="Withdrawals awaiting mapping" aria-label={`${awaiting} withdrawals awaiting mapping`}>
+        {path.startsWith('/expenses') && <Link href="/bank" className="tn-pill" title="Withdrawals awaiting mapping" aria-label={`${awaiting} withdrawals awaiting mapping`}>
           <Icon name="expenses" size={16} /><span>{awaiting}</span>
         </Link>}
         <Link href="/settings" className={`circle ${on(['/settings']) ? 'on' : ''}`} title="Settings" aria-label="Settings"><Icon name="settings" size={16} /></Link>

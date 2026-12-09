@@ -329,6 +329,58 @@ INSERT INTO expense_categories (name, sort) VALUES
   ('RCM Amount',25),('Statutory Compliance',26),('Donation',27),('Miscellaneous Expense',28)
 ON CONFLICT (name) DO NOTHING;
 
+
+-- Banking · Expenses · Payroll (manual mapping workspace) ------------------------
+-- One row per bank statement line. Mapping lives in fin_bank_map (one JSON document per withdrawal).
+CREATE TABLE IF NOT EXISTS fin_bank (
+  id serial PRIMARY KEY,
+  account text NOT NULL DEFAULT 'FED-6093',
+  d date NOT NULL,
+  p text NOT NULL DEFAULT '',
+  t text NOT NULL DEFAULT '',
+  ref text NOT NULL DEFAULT '',
+  wd numeric(14,2) NOT NULL DEFAULT 0,
+  dep numeric(14,2) NOT NULL DEFAULT 0,
+  bal numeric(14,2),
+  dedupe text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS fin_bank_d_idx ON fin_bank (d, id);
+CREATE TABLE IF NOT EXISTS fin_bank_map (
+  bank_id int PRIMARY KEY REFERENCES fin_bank(id) ON DELETE CASCADE,
+  data jsonb NOT NULL,
+  updated_by int REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- Credit card transactions. data holds the mapping: bu, dept, cat, am (accrual month), note.
+CREATE TABLE IF NOT EXISTS fin_card (
+  id text PRIMARY KEY,
+  d date NOT NULL,
+  p text NOT NULL DEFAULT '',
+  dr numeric(14,2) NOT NULL DEFAULT 0,
+  cr numeric(14,2) NOT NULL DEFAULT 0,
+  grp text NOT NULL DEFAULT '',
+  paid int REFERENCES fin_bank(id) ON DELETE SET NULL,
+  data jsonb NOT NULL DEFAULT '{}',
+  dedupe text NOT NULL UNIQUE,
+  updated_by int REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- Payroll register: one payslip per employee per month. data holds every register column
+-- plus split, remarks, advance recovery and the "not considered" flag.
+CREATE TABLE IF NOT EXISTS fin_payslip (
+  id text PRIMARY KEY,
+  fy text NOT NULL,
+  m text NOT NULL,
+  sid text NOT NULL,
+  name text NOT NULL DEFAULT '',
+  bank int REFERENCES fin_bank(id) ON DELETE SET NULL,
+  data jsonb NOT NULL DEFAULT '{}',
+  updated_by int REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS fin_payslip_m_idx ON fin_payslip (m);
+
 -- Security: when hosted on Supabase, the public anon/authenticated roles can reach the
 -- public schema through the Data API. Enable RLS (no policies = no access) and revoke grants.
 -- The app connects as the table owner, which is unaffected.

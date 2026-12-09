@@ -394,6 +394,7 @@ th { font-weight: 500; }
 .rv2-bars .tr { height: 10px; background: #EDF0F6; border-radius: 99px; margin-top: 6px; position: relative; }
 .rv2-bars .tr div { height: 100%; background: #BCC6DB; border-radius: 99px; position: relative; }
 .rv2-bars .tr div.top { background: var(--sky); }
+.rv2-vdot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
 .rv2-bars .tr em { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); background: var(--deep); color: #fff; font-style: normal; font-size: 11.5px; font-weight: 600; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
 .rv2-bars .s { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
 .rv2-list { margin-top: 14px; display: grid; gap: 4px; }

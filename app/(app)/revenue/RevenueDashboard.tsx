@@ -2,6 +2,15 @@
 import { Fragment, useMemo, useState } from 'react';
 
 import { useRouter } from 'next/navigation';
+
+const V_COLORS: Record<string, string> = {
+  'Connectadot Learning': '#00A3E0',
+  'Artico The School': '#8E4FB8',
+  'Clef Music Learning': '#E5A23A',
+  'Pitone': '#1F8A5B',
+  'Chapterone Academy': '#13296F',
+};
+const vColor = (name: string) => V_COLORS[name] ?? '#5B6478';
 import Icon from '@/components/Icon';
 
 type Ent = { id: number; name: string; short_name: string };
@@ -143,7 +152,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
           <div className="rv2-ring">
             <svg viewBox="0 0 180 180" aria-label={`Collection rate ${pct(cr)}`}>
               <circle cx="90" cy="90" r={R} fill="none" stroke="#E7EBF3" strokeWidth="14" />
-              {cr != null && <circle cx="90" cy="90" r={R} fill="none" stroke={SKY} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${Math.min(cr, 1) * C} ${C}`} transform="rotate(-90 90 90)" />}
+              {cr != null && <circle cx="90" cy="90" r={R} fill="none" stroke={cr >= 0.9 ? '#1F8A5B' : cr >= 0.7 ? '#E5A23A' : '#C2413A'} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${Math.min(cr, 1) * C} ${C}`} transform="rotate(-90 90 90)" />}
             </svg>
             <div><b>{pct(cr)}</b><span>{W0(t.cash)} of {W0(t.inv)}</span></div>
           </div>
@@ -160,8 +169,8 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
           <div className="rv2-bars">
             {B.map((b) => { const a = Ba.get(b)!, sh = t.inv && a.inv != null ? a.inv / t.inv : 0, top1 = b === topB && !v && !!a.inv; return (
               <div key={b}>
-                <div className="t"><span>{bus.find((x) => x.id === b)!.name}</span><b>{W0(a.inv)}</b></div>
-                <div className="tr"><div className={top1 ? 'top' : ''} style={{ width: `${Math.max((a.inv ?? 0) / mxB * 100, a.inv ? 3 : 0)}%` }}>{top1 && <em>{pct(sh)}</em>}</div></div>
+                <div className="t"><span><i className="rv2-vdot" style={{ background: vColor(bus.find((x) => x.id === b)!.name) }} />{bus.find((x) => x.id === b)!.name}</span><b>{W0(a.inv)}</b></div>
+                <div className="tr"><div className={top1 ? 'top' : ''} style={{ width: `${Math.max((a.inv ?? 0) / mxB * 100, a.inv ? 3 : 0)}%`, background: vColor(bus.find((x) => x.id === b)!.name) }}>{top1 && <em>{pct(sh)}</em>}</div></div>
                 {a.inv != null && <div className="s">{pct(sh)} of billing · {pct(rate(a))} collected</div>}
               </div>); })}
           </div>

@@ -1,0 +1,37 @@
+import { NextResponse } from 'next/server';
+import { sql } from '@/lib/db';
+import { apiUser, audit, handler, HttpError } from '@/lib/auth';
+
+type MapIn = { bank: number; map: Record<string, unknown> | null };
+type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string };
+type PayIn = { id: string; bank?: number | null } & Record<string, unknown>;
+const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int']);
+
+/** Saves what changed in the workspace: withdrawal mappings, card transaction mappings, payslip edits. */
+export const POST = handler(async (req) => {
+  const user = await apiUser(req);
+  const body = (await req.json()) as { maps?: MapIn[]; cards?: CardIn[]; pays?: PayIn[] };
+  const maps = body.maps ?? [], cards = body.cards ?? [], pays = body.pays ?? [];
+  if (maps.length + cards.length + pays.length > 3000) throw new HttpError(400, 'Too many changes at once');
+  for (const m of maps) {
+    if (!Number.isInteger(m.bank)) throw new HttpError(400, 'Bad bank transaction');
+    if (m.map && !CLS.has(String(m.map.cls))) throw new HttpError(400, 'Unknown mapping type');
+  }
+  await sql.begin(async (tx) => {
+    for (const m of maps) {
+      if (!m.map) await tx`DELETE FROM fin_bank_map WHERE bank_id = ${m.bank}`;
+      else await tx`INSERT INTO fin_bank_map (bank_id, data, updated_by, updated_at) VALUES (${m.bank}, ${tx.json(m.map as never)}, ${user.id}, now())
+        ON CONFLICT (bank_id) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()`;
+    }
+    for (const c of cards) {
+      const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '' };
+      await tx`UPDATE fin_card SET paid = ${c.paid ?? null}, data = data || ${tx.json(data)}, updated_by = ${user.id}, updated_at = now() WHERE id = ${c.id}`;
+    }
+    for (const p of pays) {
+      const { id, bank, ...rest } = p;
+      await tx`UPDATE fin_payslip SET bank = ${bank ?? null}, data = data || ${tx.json(rest as never)}, updated_by = ${user.id}, updated_at = now() WHERE id = ${id}`;
+    }
+  });
+  await audit(user.id, 'fin_sync', { maps: maps.map((m) => m.bank), cards: cards.length, pays: pays.length });
+  return NextResponse.json({ ok: true });
+});
