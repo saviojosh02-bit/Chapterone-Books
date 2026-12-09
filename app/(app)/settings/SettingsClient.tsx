@@ -23,38 +23,7 @@ export default function SettingsClient({ isAdmin, me, users, invites, entities, 
       {ro && <div className="notice">Only admins can change settings.</div>}
       {msg && <div className={`notice ${msg.t}`}>{msg.m}{msg.link && <div style={{ marginTop: 6 }}><code style={{ wordBreak: 'break-all' }}>{msg.link}</code> <button className="btn ghost sm" onClick={() => navigator.clipboard.writeText(msg.link!)}>Copy</button></div>}</div>}
 
-      <div className="card">
-        <div className="card-head"><h2>People</h2></div>
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th>{isAdmin && <th></th>}</tr></thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}><td>{u.name}</td><td>{u.email}</td>
-                <td>{isAdmin && u.id !== me ? <select value={u.role} onChange={(e) => call('/api/settings/users', { action: 'role', id: u.id, role: e.target.value })}><option value="member">Member</option><option value="admin">Admin</option></select> : u.role}</td>
-                <td>{u.active ? <span className="pill ok">Active</span> : <span className="pill grey">Deactivated</span>}</td>
-                {isAdmin && <td className="nowrap">
-                  <button className="btn ghost sm" onClick={() => call('/api/settings/users', { action: 'reset', id: u.id }, 'Password reset link (valid 24 hours). Share it with them privately:')}>Reset link</button>{' '}
-                  {u.id !== me && <button className="btn ghost sm" onClick={() => call('/api/settings/users', { action: 'toggle', id: u.id })}>{u.active ? 'Deactivate' : 'Reactivate'}</button>}
-                </td>}
-              </tr>
-            ))}
-            {invites.map((i) => (
-              <tr key={i.email}><td className="muted">—</td><td>{i.email}</td><td>{i.role}</td><td><span className="pill sky">Invited</span></td>
-                {isAdmin && <td><button className="btn ghost sm" onClick={() => call('/api/settings/users', { action: 'revoke_invite', email: i.email })}>Revoke</button></td>}</tr>
-            ))}
-          </tbody>
-        </table>
-        {isAdmin && (
-          <form className="row mt" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const r = await call('/api/settings/users', { action: 'invite', email: f.get('email'), name: f.get('name'), role: f.get('role') }, 'Invite created.'); if (r) { setMsg({ t: 'ok', m: r.emailed ? 'Invite emailed. You can also share this link:' : 'Email isn’t set up yet, so share this invite link privately (valid 7 days):', link: r.link }); (e.target as HTMLFormElement).reset(); } }}>
-            <div className="field"><label>Work email</label><input name="email" type="email" required /></div>
-            <div className="field"><label>Name</label><input name="name" /></div>
-            <div className="field"><label>Role</label><select name="role"><option value="member">Member</option><option value="admin">Admin</option></select></div>
-            <button className="btn">Invite</button>
-          </form>
-        )}
-      </div>
-
-      <div className="grid g2 section">
+      <div className="grid g2">
         <Accounts title="Bank accounts" kind="bank" instLabel="Bank" rows={banks} entities={entities} ro={ro} call={call} />
         <Accounts title="Credit cards" kind="card" instLabel="Issuer" rows={cards} entities={entities} ro={ro} call={call} />
       </div>

@@ -8,7 +8,7 @@ export default function Topbar({ user }: { user: { name: string; email: string; 
     <header className="welcome">
       <div>
         <div className="welcome-title">Welcome, {first}!</div>
-        <div className="welcome-sub">Chapterone Academy finance · invite-only workspace</div>
+        <div className="welcome-sub">Chapterone Academy finance workspace</div>
       </div>
       <div className="welcome-actions">
         <Link href="/bank/statements" className="circle" aria-label="Upload a statement" title="Upload a statement"><Icon name="plus" size={16} /></Link>

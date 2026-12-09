@@ -6,7 +6,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         <img className="logo" src="/logo-navy.png" alt="Chapterone Academy" />
         {children}
       </div>
-      <div className="auth-foot">Chapterone Books · private, invite-only finance workspace</div>
+      <div className="auth-foot">Chapterone Books · private finance workspace</div>
     </div>
   );
 }
