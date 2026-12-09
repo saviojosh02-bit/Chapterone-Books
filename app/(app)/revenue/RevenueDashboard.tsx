@@ -61,7 +61,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
   const mAll = all.map((mo) => agg([mo]));
   const entered = pm.map((mo) => ({ m: mo, a: agg([mo]) })).filter((x) => x.a.inv != null);
   const best = [...entered].sort((x, y) => (y.a.inv ?? 0) - (x.a.inv ?? 0))[0];
-  const lowc = entered.filter((x) => x.a.inv).sort((x, y) => (rate(x.a) ?? 0) - (rate(y.a) ?? 0))[0];
+  const lowc = entered.filter((x) => x.a.inv && x.a.cash != null).sort((x, y) => (rate(x.a) ?? 0) - (rate(y.a) ?? 0))[0];
   const Ea = EALL.map((e) => agg(pm, [e]));
   const Ba = new Map(B.map((b) => [b, agg(pm, E, [b])]));
   const topB = [...B].sort((x, y) => (Ba.get(y)!.inv ?? 0) - (Ba.get(x)!.inv ?? 0))[0];

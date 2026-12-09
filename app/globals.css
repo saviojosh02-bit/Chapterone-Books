@@ -465,3 +465,60 @@ th { font-weight: 500; }
 .danger-zone { border: 1.5px solid #F6CFCF !important; }
 .rv2-empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff; border-radius: 18px; padding: 14px 20px; margin-bottom: 16px; color: var(--ink-2); }
 .rv2-empty button { border: 0; background: var(--accent); color: var(--deep); font: 600 13.5px var(--font); padding: 8px 16px; border-radius: 99px; cursor: pointer; }
+
+/* ---------- Sign-in v5: form left, brand panel right ---------- */
+.lg { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: #fff; }
+.lg-form { display: flex; flex-direction: column; padding: 36px clamp(24px, 6vw, 88px); }
+.lg-logo { height: 46px; width: auto; align-self: flex-start; }
+.lg-inner { flex: 1; display: flex; align-items: center; }
+.lg-inner > form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 18px; }
+.lg h1 { font-size: 38px; font-weight: 600; letter-spacing: -0.03em; }
+.lg-sub { color: var(--muted); margin: 6px 0 0; font-size: 15px; }
+.lg .field label { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+.lg input { height: 50px; border-radius: 14px; font-size: 15px; background: #F5F7FB; border: 1.5px solid #E6EAF2; padding: 0 16px; width: 100%; }
+.lg input:focus { background: #fff; border-color: var(--sky); outline: 3px solid rgba(0,195,255,.18); }
+.lg-pw { position: relative; }
+.lg-pw input { padding-right: 70px; }
+.lg-pw button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: #fff; color: var(--deep); font: 600 12.5px var(--font); padding: 7px 12px; border-radius: 10px; cursor: pointer; }
+.lg .btn { height: 52px; font-size: 15.5px; justify-content: center; margin-top: 4px; }
+.lg-foot { color: var(--muted); font-size: 12.5px; }
+.lg-brand { position: relative; overflow: hidden; margin: 14px; border-radius: 32px; background: linear-gradient(150deg, #13296F 0%, #1D3FA8 55%, #00A8E8 120%); color: #fff; display: flex; align-items: flex-end; }
+.lg-glow { position: absolute; inset: 0; background:
+  radial-gradient(420px 420px at 85% 12%, rgba(0,195,255,.45), transparent 70%),
+  radial-gradient(360px 360px at 10% 95%, rgba(169,222,255,.25), transparent 70%); }
+.lg-brand::after { content: "✦"; position: absolute; right: 8%; top: 6%; font-size: 200px; line-height: 1; color: rgba(255,255,255,.14); }
+.lg-brand-in { position: relative; padding: clamp(28px, 5vw, 56px); display: flex; flex-direction: column; gap: 22px; }
+.lg-tag { align-self: flex-start; font-size: 12px; font-weight: 600; letter-spacing: .1em; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); border-radius: 99px; padding: 7px 14px; }
+.lg-brand h2 { color: #fff; font-size: clamp(28px, 3vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; max-width: 17ch; }
+.lg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lg-chips span { background: #fff; color: var(--deep); border-radius: 99px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
+.lg-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lg-cards div { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 14px 16px; backdrop-filter: blur(6px); }
+.lg-cards small { display: block; color: #C9DCFF; font-size: 12px; }
+.lg-cards b { display: block; font-size: 16px; font-weight: 600; margin-top: 2px; }
+@media (max-width: 900px) { .lg { grid-template-columns: 1fr; } .lg-brand { display: none; } }
+
+/* ---------- Sign-in v6: brand background, centred card ---------- */
+.lg2 { min-height: 100vh; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 32px 18px; background: linear-gradient(160deg, #0F2160 0%, #17338F 50%, #0A8FD6 115%); }
+.lg2-glow { position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(520px 520px at 88% 8%, rgba(0,195,255,.45), transparent 70%),
+  radial-gradient(480px 480px at 5% 100%, rgba(169,222,255,.22), transparent 70%); }
+.lg2::before { content: "✦"; position: absolute; left: 6%; top: 8%; font-size: 160px; line-height: 1; color: rgba(255,255,255,.10); }
+.lg2::after { content: "✦"; position: absolute; right: 7%; bottom: 10%; font-size: 260px; line-height: 1; color: rgba(255,255,255,.08); }
+.lg2-card { position: relative; z-index: 1; width: 100%; max-width: 440px; background: #fff; border-radius: 30px; padding: 40px 38px 34px; box-shadow: 0 30px 80px rgba(5,15,50,.35); }
+.lg2-logo { display: block; height: 58px; width: auto; margin: 0 auto 24px; }
+.lg2-card form { display: flex; flex-direction: column; gap: 16px; }
+.lg2-head { text-align: center; margin-bottom: 4px; }
+.lg2-head h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+.lg2-head p { margin: 6px 0 0; color: var(--muted); font-size: 14.5px; }
+.lg2 .field label { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+.lg2 input { height: 50px; border-radius: 14px; font-size: 15px; background: #F5F7FB; border: 1.5px solid #E6EAF2; padding: 0 16px; width: 100%; }
+.lg2 input:focus { background: #fff; border-color: var(--sky); outline: 3px solid rgba(0,195,255,.18); }
+.lg2 .lg-pw { position: relative; }
+.lg2 .lg-pw input { padding-right: 70px; }
+.lg2 .lg-pw button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: #fff; color: var(--deep); font: 600 12.5px var(--font); padding: 7px 12px; border-radius: 10px; cursor: pointer; }
+.lg2 .btn { height: 52px; font-size: 15.5px; justify-content: center; margin-top: 6px; }
+.lg2-chips { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; }
+.lg2-chips span { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; font-weight: 500; }
+.lg2-foot { position: relative; z-index: 1; color: rgba(255,255,255,.65); font-size: 12.5px; }
+@media (max-width: 480px) { .lg2-card { padding: 30px 22px 26px; border-radius: 24px; } .lg2::before, .lg2::after { display: none; } }

@@ -4,7 +4,7 @@ import AuthShell from '@/components/AuthShell';
 import { api } from '@/components/useApi';
 
 export default function Login() {
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr(''); setBusy(true);
     const f = new FormData(e.currentTarget);
@@ -16,10 +16,12 @@ export default function Login() {
   return (
     <AuthShell>
       <form onSubmit={submit}>
-        <div><h1>Welcome back</h1><div className="muted" style={{ marginTop: 4 }}>Sign in with the shared Chapterone Academy login.</div></div>
+        <div className="lg2-head"><h1>Welcome back</h1><p>Sign in to Chapterone Academy Finance</p></div>
         {err && <div className="notice err">{err}</div>}
-        <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
-        <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
+        <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" placeholder="you@chapteroneacademy.com" required /></div>
+        <div className="field"><label htmlFor="password">Password</label>
+          <div className="lg-pw"><input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" required />
+            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>{show ? 'Hide' : 'Show'}</button></div></div>
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </AuthShell>

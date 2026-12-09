@@ -19,7 +19,8 @@ export default function TopNav({ user, awaiting }: { user: { name: string; email
   const q = month ? `?month=${month}` : '';
   const on = (m: string[]) => m.some((p) => path === p || path.startsWith(p + '/'));
   const first = (user.name || user.email.split('@')[0]).split(' ')[0];
-  const name = first.charAt(0).toUpperCase() + first.slice(1);
+  // the shared workspace login is the company itself, so greet it by its full name
+  const name = /chapterone/i.test(user.name || '') ? user.name : first.charAt(0).toUpperCase() + first.slice(1);
   async function signOut() { await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = '/login'; }
   return (
     <header className="tn">

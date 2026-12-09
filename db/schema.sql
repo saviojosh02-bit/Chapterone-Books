@@ -288,17 +288,31 @@ LEFT JOIN s ON s.bank_txn_id = bt.id
 WHERE bt.amount < 0;
 
 -- Seed reference data (only inserts what is missing) -------------------------------
+-- Display names (Dec 2026): rename in place so existing records keep their links.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES ('entities','Chapterone LLP','Chapterone Academy LLP'),
+      ('entities','Chapterone Sole Proprietorship','Chapterone Academy Sole Proprietorship'),
+      ('business_units','Chapterone','Chapterone Academy'), ('business_units','Connectadot','Connectadot Learning'),
+      ('business_units','Artico','Artico The School'), ('business_units','Clefverse','Clef Music Learning')) v(t, o, n) LOOP
+    IF to_regclass('public.' || r.t) IS NOT NULL THEN
+      EXECUTE format('UPDATE %I SET name = $1 WHERE name = $2 AND NOT EXISTS (SELECT 1 FROM %I WHERE name = $1)', r.t, r.t) USING r.n, r.o;
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO entities (name, short_name, sort) VALUES
-  ('Chapterone LLP','LLP',1), ('Chapterone Sole Proprietorship','Sole Prop',2)
+  ('Chapterone Academy LLP','LLP',1), ('Chapterone Academy Sole Proprietorship','Sole Prop',2)
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO business_units (name, sort) VALUES
-  ('Chapterone',1),('Connectadot',2),('Artico',3),('Clefverse',4),('Pitone',5)
+  ('Chapterone Academy',1),('Connectadot Learning',2),('Artico The School',3),('Clef Music Learning',4),('Pitone',5)
 ON CONFLICT (name) DO NOTHING;
 
--- Revenue verticals: Chapterone is the parent company and does not bill, so it is not a revenue business unit.
+-- Revenue verticals: Chapterone Academy is the parent company and does not bill, so it is not a revenue business unit.
 ALTER TABLE business_units ADD COLUMN IF NOT EXISTS earns_revenue boolean NOT NULL DEFAULT true;
-UPDATE business_units SET earns_revenue = false WHERE name = 'Chapterone' AND earns_revenue;
+UPDATE business_units SET earns_revenue = false WHERE name IN ('Chapterone', 'Chapterone Academy') AND earns_revenue;
 
 INSERT INTO departments (name, sort) VALUES
   ('Tutor Cost',1),('Core Team',2),('Tech',3),('Ads',4),('Marketing',5),('Sales',6),

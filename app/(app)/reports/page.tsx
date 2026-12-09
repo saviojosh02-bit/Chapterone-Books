@@ -93,7 +93,7 @@ export default async function Reports({ searchParams }: { searchParams: SP }) {
             <tr className="total"><td>Total</td><td className="num">{money(tot.invoices)}</td><td /><td className="num">{money(tot.cash)}</td><td /><td className="num">{money(tot.accrued)}</td><td className="num">{money(tot.paid)}</td><td className="num">{money(tot.invoices - tot.accrued)}</td></tr>
           </tbody>
         </table></div>
-        <p className="muted small">Contribution comes before allocating Chapterone (Central) shared costs.</p>
+        <p className="muted small">Contribution comes before allocating Chapterone Academy (central) shared costs.</p>
       </div>
 
       <div className="grid g2 section">
