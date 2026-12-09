@@ -118,7 +118,7 @@ function banking(){
   const parts=[...CLS.map(([k,n,c])=>({k,n,c,v:by(k)})),{k:'un',n:'Unmapped',c:'#DCE1EC',v:by('un')}];
   const mD=MONTHS.map(m=>{const r=BANK.filter(b=>mo(b.d)===m);return {m,dep:sum(r,b=>b.dep),wd:sum(r,b=>b.wd)}});
   let list=rows.filter(b=>S.dir==='all'||(S.dir==='wd'?b.wd:b.dep));
-  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
+  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
   if(S.q){const q=S.q.toLowerCase();list=list.filter(b=>(b.p||'').toLowerCase().includes(q)||String(b.wd||b.dep).includes(q)||(b.ref||'').toLowerCase().includes(q))}
   list=list.slice().reverse();const per=40,pages=Math.max(1,Math.ceil(list.length/per));S.page=Math.min(S.page,pages-1);const pg=list.slice(S.page*per,S.page*per+per);
   const period=S.m?ml(S.m):bMonths.length?`${ml(bMonths[0])} – ${ml(bMonths[bMonths.length-1])}`:fyLabel(S.bfy);
@@ -187,7 +187,7 @@ function banking(){
   <div class="card pad" style="margin-top:14px" id="tables">
     <div class="tbar"><div class="seg">${[['all','All'],['dep','Deposits'],['wd','Withdrawals']].map(([k,l])=>`<button type="button" data-dir="${k}" class="${S.dir===k?'on':''}">${l}</button>`).join('')}</div>
       <label class="sel txt" for="f-q" style="background:#F6F8FC;margin-left:auto"><span>Search</span><input id="f-q" value="${esc(S.q)}" placeholder="Name, amount, ref…"></label></div>
-    <div class="tbar" style="margin-top:8px"><div class="seg">${[['all','Any status'],['un','Unmapped'],...CLS.map(c=>[c[0],c[1]])].map(([k,l])=>`<button type="button" data-st="${k}" class="${S.st===k?'on':''}">${l}</button>`).join('')}</div></div>
+    <div class="tbar" style="margin-top:8px"><div class="seg">${[['all','Any status'],['un','Unmapped'],['mapped','Mapped'],...CLS.map(c=>[c[0],c[1]])].map(([k,l])=>`<button type="button" data-st="${k}" class="${S.st===k?'on':''}">${l}</button>`).join('')}</div></div>
     <div class="tw"><table><thead><tr><th>Date</th><th>Particulars</th><th class="num">Withdrawal</th><th class="num">Deposit</th><th class="num">Balance</th><th>Mapped as</th><th>Details</th><th>Accrual</th></tr></thead><tbody>
     ${pg.map(b=>{const a=ALLOC[b.id];return `<tr class="click" data-id="${b.id}"><td class="small">${fd(b.d)}</td><td class="part"><b>${esc(b.p)}</b><small>${esc(b.t)} · ${esc(b.ref)}</small></td>
       <td class="num">${W2(b.wd)}</td><td class="num pos">${W2(b.dep)}</td><td class="num small muted">${W(b.bal)}</td>
@@ -627,14 +627,14 @@ function bankingPro(){
   const mrow=(c,l,v,s)=>`<tr><td><i class="bp-dot" style="background:${c}"></i>${l}</td><td class="num"><b>${v}</b>${s?`<small>${s}</small>`:''}</td></tr>`;
   // transactions
   let list=rows.filter(b=>S.dir==='all'||(S.dir==='wd'?b.wd:b.dep));
-  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
+  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
   if(S.q){const q=S.q.toLowerCase();list=list.filter(b=>(b.p||'').toLowerCase().includes(q)||String(b.wd||b.dep).includes(q)||(b.ref||'').toLowerCase().includes(q))}
   list=list.slice().reverse();const per=20,pages=Math.max(1,Math.ceil(list.length/per));S.page=Math.min(S.page,pages-1);const pg=list.slice(S.page*per,S.page*per+per);
   const descr=(b,a)=>{if(!a)return '';if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}`);
     if(a.cls==='pay')return a.pay.length?`${a.pay.length===1?esc(PAYX[a.pay[0]].name)+' · '+ml(PAYX[a.pay[0]].m):a.pay.length+' payslips'}${a.advx?` · +${W(a.advx.amt)} advance`:''}${a.xl&&a.xl.length?` · +${W(sum(a.xl,l=>+l.amt))} ${a.xk==='non'?'non-operating':'expense'}`:''}`:'<span class="neg">No payslip linked</span>';
     if(a.cls==='card')return a.stm?a.stm.map(x=>`${gName(x.grp)} · ${W2(x.amt)}`).join('<br>'):`${a.cards.length} card transactions · ${[...new Set(a.cards.map(i=>CARDX[i].grp.replace('YESBANK-','')))].join(', ')}`;
     if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}`;return esc(a.note||'')};
-  const stOpts=[['all','Any status'],['un','Unmapped'],...CLS.map(c=>[c[0],c[1]])];
+  const stOpts=[['all','Any status'],['un','Unmapped'],['mapped','Mapped'],...CLS.map(c=>[c[0],c[1]])];
   const ci6=S.m?bMonths.indexOf(S.m):Math.max(0,bMonths.length-2),cM=M[ci6],pM=ci6>0?M[ci6-1]:null,cls6=b=>ALLOC[b.id]?ALLOC[b.id].cls:'un';
   const sideMonth=S.bside==='month'&&cM,sw=sideMonth?wdr.filter(b=>mo(b.d)===cM.m):wdr;
   const wparts=[...CLS.map(([k,n])=>[n,sum(sw.filter(b=>cls6(b)===k),b=>b.wd)]),['Not mapped yet',sum(sw.filter(b=>!ALLOC[b.id]),b=>b.wd)]].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
