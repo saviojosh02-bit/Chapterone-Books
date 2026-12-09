@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, useMemo, useState } from 'react';
+
 import { useRouter } from 'next/navigation';
 
 type Ent = { id: number; name: string; short_name: string };
@@ -88,10 +89,11 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
       <div className="rv-bar">
         <div><h1>Revenue</h1><div className="muted small">Showing {plabel}{vname ? ` · ${vname}` : ' · all verticals'}</div></div>
         <div className="rv-filters">
-          <Sel id="rv-fy" label="Financial year" value={String(fy)} onChange={(x) => router.push(`/revenue?fy=${x}`)} opts={fyOptions.map((y) => [String(y), fyl(y)])} />
-          <Sel id="rv-q" label="Quarter" value={String(q)} onChange={(x) => { setQ(+x); setM(''); }} opts={[['0', 'All quarters'], ...[1, 2, 3, 4].map((n) => [String(n), `Q${n} · ${QN[n - 1]}`] as [string, string])]} />
-          <Sel id="rv-m" label="Month" value={m} onChange={(x) => { setM(x); if (x && !q) setQ(Math.floor(all.indexOf(x) / 3) + 1); }} opts={[['', 'All months'], ...(q ? all.slice((q - 1) * 3, q * 3) : all).map((mo) => [mo, ml(mo)] as [string, string])]} />
-          <Sel id="rv-v" label="Vertical" value={String(v)} onChange={(x) => setV(+x)} opts={[['0', 'All verticals'], ...bus.map((b) => [String(b.id), b.name] as [string, string])]} />
+          <Sel id="rv-fy" label="Year" on value={String(fy)} onChange={(x) => router.push(`/revenue?fy=${x}`)} opts={fyOptions.map((y) => [String(y), fyl(y)])} />
+          <Sel id="rv-q" label="Quarter" on={!!q} value={String(q)} onChange={(x) => { setQ(+x); setM(''); }} opts={[['0', 'All'], ...[1, 2, 3, 4].map((n) => [String(n), `Q${n} · ${QN[n - 1]}`] as [string, string])]} />
+          <Sel id="rv-m" label="Month" on={!!m} value={m} onChange={(x) => { setM(x); if (x && !q) setQ(Math.floor(all.indexOf(x) / 3) + 1); }} opts={[['', 'All'], ...(q ? all.slice((q - 1) * 3, q * 3) : all).map((mo) => [mo, ml(mo)] as [string, string])]} />
+          <Sel id="rv-v" label="Vertical" on={!!v} value={String(v)} onChange={(x) => setV(+x)} opts={[['0', 'All'], ...bus.map((b) => [String(b.id), b.name] as [string, string])]} />
+          {(q || m || v) ? <button type="button" className="rv-reset" onClick={() => { setQ(0); setM(''); setV(0); }}>Clear filters</button> : null}
         </div>
       </div>
 
@@ -189,37 +191,50 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
   );
 }
 
-function Sel({ id, label, value, onChange, opts }: { id: string; label: string; value: string; onChange: (v: string) => void; opts: [string, string][] }) {
+function Sel({ id, label, value, onChange, opts, on }: { id: string; label: string; value: string; onChange: (v: string) => void; opts: [string, string][]; on?: boolean }) {
   return (
-    <div className="field"><label htmlFor={id}>{label}</label>
+    <label className={`rv-sel ${on ? 'on' : ''}`} htmlFor={id}>
+      <span>{label}</span>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-    </div>
+    </label>
   );
 }
 
 function Chart({ cats, inv, cash, active, onPick }: { cats: string[]; inv: (number | null)[]; cash: (number | null)[]; active: boolean[]; onPick: (i: number) => void }) {
+  const [hov, setHov] = useState<number | null>(null);
   const W = 760, H = 320, L = 58, R = 10, T = 12, Bm = 28;
   const mx = nice(Math.max(1, ...inv.map((x) => x ?? 0), ...cash.map((x) => x ?? 0)));
   const iw = W - L - R, ih = H - T - Bm, gw = iw / cats.length, bw = Math.min(28, (gw * 0.72) / 2);
   const y = (v: number) => T + ih - (v / mx) * ih;
   const some = active.some((a) => !a);
+  const tip = hov == null ? null : { x: ((L + gw * hov + gw / 2) / W) * 100, top: (Math.min(y(inv[hov] ?? 0), y(cash[hov] ?? 0)) / H) * 100 };
   return (
-    <>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Billed and cash received by month" style={{ width: '100%', height: 'auto', display: 'block', marginTop: 8 }}>
+    <div className="rv-chart" onMouseLeave={() => setHov(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Billed and cash received by month">
         {[0, 1, 2, 3, 4].map((k) => { const v = (mx * k) / 4; return <g key={k}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#e8ecf6" /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#5d6685">{short(v)}</text></g>; })}
         {cats.map((c, i) => {
           const cx = L + gw * i + gw / 2, op = active[i] ? 1 : 0.25;
           return (
-            <g key={c} onClick={() => onPick(i)} style={{ cursor: 'pointer' }}>
-              <rect x={L + gw * i + 2} y={T} width={gw - 4} height={ih} rx={6} fill={active[i] && some ? '#eefaff' : 'transparent'} />
+            <g key={c} onClick={() => onPick(i)} onMouseEnter={() => setHov(i)} style={{ cursor: 'pointer' }}>
+              <rect x={L + gw * i + 2} y={T} width={gw - 4} height={ih} rx={6} fill={hov === i ? '#E8EEFB' : active[i] && some ? '#eefaff' : 'transparent'} />
               <text x={cx} y={H - 9} textAnchor="middle" fontSize="11.5" fill={active[i] ? '#141B33' : '#a7aec6'} fontWeight={active[i] ? 700 : 400}>{c}</text>
-              {inv[i] != null && <rect x={cx - bw} y={y(inv[i]!)} width={bw - 3} height={T + ih - y(inv[i]!)} rx={3} fill={NAVY} opacity={op}><title>{`${c} · Billed: ${W0(inv[i])}`}</title></rect>}
-              {cash[i] != null && <rect x={cx} y={y(cash[i]!)} width={bw - 3} height={T + ih - y(cash[i]!)} rx={3} fill={SKY} opacity={op}><title>{`${c} · Cash received: ${W0(cash[i])}`}</title></rect>}
+              {inv[i] != null && <rect x={cx - bw} y={y(inv[i]!)} width={bw - 3} height={T + ih - y(inv[i]!)} rx={3} fill={NAVY} opacity={op} />}
+              {cash[i] != null && <rect x={cx} y={y(cash[i]!)} width={bw - 3} height={T + ih - y(cash[i]!)} rx={3} fill={SKY} opacity={op} />}
             </g>
           );
         })}
       </svg>
+      {tip && hov != null && (
+        <div className={`rv-tip ${tip.x > 70 ? 'left' : ''}`} style={{ left: `${tip.x}%`, top: `${Math.max(tip.top - 4, 2)}%` }} role="status">
+          <b>{cats[hov]}</b>
+          {inv[hov] == null && cash[hov] == null ? <div className="muted">Not entered</div> : <>
+            <div><i style={{ background: NAVY }} />Billed<span>{W0(inv[hov])}</span></div>
+            <div><i style={{ background: SKY }} />Cash received<span>{W0(cash[hov])}</span></div>
+            {inv[hov] ? <div className="rt">Collection rate<span>{pct(cash[hov] != null ? cash[hov]! / inv[hov]! : null)}</span></div> : null}
+          </>}
+        </div>
+      )}
       <div className="rv-legend" style={{ marginLeft: 56 }}><span><i style={{ background: NAVY }} />Billed (accrual)</span><span><i style={{ background: SKY }} />Cash received</span></div>
-    </>
+    </div>
   );
 }
