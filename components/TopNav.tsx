@@ -35,9 +35,9 @@ export default function TopNav({ user, awaiting }: { user: { name: string; email
       </nav>
       <div className="tn-act">
         <PlusButton />
-        <Link href="/expenses?tab=queue&scope=all-months" className="tn-pill" title="Withdrawals awaiting mapping" aria-label={`${awaiting} withdrawals awaiting mapping`}>
+        {path.startsWith('/expenses') && <Link href="/expenses?tab=queue&scope=all-months" className="tn-pill" title="Withdrawals awaiting mapping" aria-label={`${awaiting} withdrawals awaiting mapping`}>
           <Icon name="expenses" size={16} /><span>{awaiting}</span>
-        </Link>
+        </Link>}
         <Link href="/settings" className={`circle ${on(['/settings']) ? 'on' : ''}`} title="Settings" aria-label="Settings"><Icon name="settings" size={16} /></Link>
         <button type="button" className="circle" title="Sign out" aria-label="Sign out" onClick={signOut}><Icon name="logout" size={16} /></button>
       </div>
