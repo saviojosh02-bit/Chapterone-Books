@@ -9,7 +9,7 @@ import { audit, createSession, handler, HttpError } from '@/lib/auth';
  * Individual user rows (if any exist) still work too.
  */
 export const POST = handler(async (req) => {
-  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) throw new HttpError(503, 'The database isn’t connected yet. Add Neon Postgres in Vercel → Storage, then redeploy.');
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && !process.env.POSTGRES_URL_NON_POOLING) throw new HttpError(503, 'The database isn’t connected yet. Add Neon Postgres in Vercel → Storage, then redeploy.');
   const { email, password } = await req.json();
   const e = String(email || '').toLowerCase().trim();
   const pw = String(password || '');

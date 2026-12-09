@@ -6,7 +6,9 @@ if (!email || !password || password.length < 10) {
   console.error('Usage: node scripts/create-admin.mjs <email> <name> <password (10+ chars)>');
   process.exit(1);
 }
-const sql = postgres(process.env.DATABASE_URL || process.env.POSTGRES_URL, { max: 1, prepare: false });
+import { dbConfig } from '../lib/dbUrl.mjs';
+const cfg = dbConfig(false);
+const sql = postgres(cfg.url, { ssl: cfg.ssl, max: 1, prepare: false });
 const hash = await bcrypt.hash(password, 12);
 await sql`INSERT INTO users (email, name, password_hash, role) VALUES (${email.toLowerCase().trim()}, ${name || ''}, ${hash}, 'admin')
           ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = 'admin', active = true`;

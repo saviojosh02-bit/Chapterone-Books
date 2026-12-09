@@ -8,7 +8,7 @@ import DbMissing from '@/components/DbMissing';
 export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) return <DbMissing />;
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL && !process.env.POSTGRES_URL_NON_POOLING) return <DbMissing />;
   const user = await requireUser();
   const [{ n }] = await sql`
     SELECT ((SELECT count(*) FROM bank_transactions WHERE amount < 0 AND category IS NULL)

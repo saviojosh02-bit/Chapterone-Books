@@ -2,12 +2,14 @@
 import postgres from 'postgres';
 import { readFileSync } from 'node:fs';
 
-const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-if (!url) {
-  console.warn('[migrate] DATABASE_URL not set — skipping schema migration.');
+import { dbConfig } from '../lib/dbUrl.mjs';
+
+const cfg = dbConfig(false); // direct (non-pooled) connection for DDL
+if (!cfg) {
+  console.warn('[migrate] No database URL set — skipping schema migration.');
   process.exit(0);
 }
-const sql = postgres(url, { max: 1, onnotice: () => {}, prepare: false });
+const sql = postgres(cfg.url, { ssl: cfg.ssl, max: 1, onnotice: () => {}, prepare: false, connect_timeout: 30 });
 try {
   await sql.unsafe(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   console.log('[migrate] schema up to date');

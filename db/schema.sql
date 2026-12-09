@@ -310,3 +310,24 @@ INSERT INTO expense_categories (name, sort) VALUES
   ('Foreign Currency Card Fee',21),('Payment Processing Fees',22),('Tax',23),('TDS Payment',24),
   ('RCM Amount',25),('Statutory Compliance',26),('Donation',27),('Miscellaneous Expense',28)
 ON CONFLICT (name) DO NOTHING;
+
+-- Security: when hosted on Supabase, the public anon/authenticated roles can reach the
+-- public schema through the Data API. Enable RLS (no policies = no access) and revoke grants.
+-- The app connects as the table owner, which is unaffected.
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon';
+    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated';
+    EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM authenticated';
+  END IF;
+END $$;

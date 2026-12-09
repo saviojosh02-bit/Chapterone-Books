@@ -5,10 +5,15 @@ declare global {
   var __sql: ReturnType<typeof postgres> | undefined;
 }
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore -- shared with the migration script
+import { dbConfig } from './dbUrl.mjs';
+
 function make() {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (!url) throw new Error('DATABASE_URL is not set');
-  return postgres(url, {
+  const cfg = dbConfig(true) as { url: string; ssl: false | 'require' } | null;
+  if (!cfg) throw new Error('DATABASE_URL is not set');
+  return postgres(cfg.url, {
+    ssl: cfg.ssl,
     max: process.env.VERCEL ? 3 : 10,
     idle_timeout: 20,
     prepare: false, // compatible with pooled (pgbouncer) connections
