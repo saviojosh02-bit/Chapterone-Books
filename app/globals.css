@@ -460,3 +460,6 @@ th { font-weight: 500; }
 .rv2-split.light b { color: var(--deep); }
 .tn-logo { width: 56px; height: 56px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(19,41,111,.08); }
 .tn-logo img { width: 40px; height: auto; display: block; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.danger:hover { background: #b32f2f; }
+.danger-zone { border: 1.5px solid #F6CFCF !important; }

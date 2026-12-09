@@ -2,6 +2,7 @@ import { sql } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { refData } from '@/lib/metrics';
 import SettingsClient from './SettingsClient';
+import ClearData from './ClearData';
 
 export default async function Settings() {
   const me = await requireUser();
@@ -15,6 +16,7 @@ export default async function Settings() {
         entities={ref.entities} bus={ref.bus} departments={ref.departments} categories={ref.categories}
         banks={ref.bankAccounts.map((a) => ({ id: a.id, name: a.name, inst: a.bank, last4: a.last4, entity_id: a.entity_id, active: a.active }))}
         cards={ref.cardAccounts.map((a) => ({ id: a.id, name: a.name, inst: a.issuer, last4: a.last4, entity_id: a.entity_id, active: a.active }))} />
+      {me.role === 'admin' && <ClearData />}
     </>
   );
 }
