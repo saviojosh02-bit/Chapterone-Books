@@ -1,4 +1,3 @@
-import SectionTabs from '@/components/SectionTabs';
 import Link from 'next/link';
 import { sql } from '@/lib/db';
 import MonthPicker from '@/components/MonthPicker';
@@ -24,7 +23,6 @@ export default async function Expenses({ searchParams }: { searchParams: SP }) {
 
   return (
     <>
-      <SectionTabs tabs={[{ href: '/revenue', label: 'Revenue' }, { href: '/expenses', label: 'Expenses' }]} />
       <div className="page-head">
         <div><div className="eyebrow">Expenses</div><h1>{monthLabel(month)}</h1><p>Map bank withdrawals and card charges, record accruals, and link card bills and payments.</p></div>
         <MonthPicker month={month} />

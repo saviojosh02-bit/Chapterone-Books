@@ -5,7 +5,8 @@ import Icon from './Icon';
 
 const MAIN = [
   { href: '/overview', label: 'Overview', icon: 'home', match: ['/overview'] },
-  { href: '/revenue', label: 'Revenue & Expenses', icon: 'revenue', match: ['/revenue', '/expenses'], badge: true },
+  { href: '/revenue', label: 'Revenue', icon: 'revenue', match: ['/revenue'] },
+  { href: '/expenses', label: 'Expenses', icon: 'expenses', match: ['/expenses'], badge: true },
   { href: '/bank', label: 'Banking', icon: 'bank', match: ['/bank', '/cards'] },
   { href: '/reports', label: 'Reports', icon: 'report', match: ['/reports'] },
 ];
