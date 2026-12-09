@@ -658,13 +658,14 @@ function reconDrawer(focus){let L=SL.map(x=>({...x}));
 
 // ================= wiring =================
 function importDrawer(kind){let k=kind==='card'?'card':'bank',fname='';
-  const KINDS=[['bank','Federal Bank statement','Current account ··6093 · Excel from Federal Bank'],['card','Credit card statement','YES Bank RazorpayX · monthly Excel'],['payroll','Payroll register','The F2 workbook with the PAYROLL REGISTER sheet']];
+  const KINDS=[['bank','Federal Bank statement','Current account ··6093 · Excel from Federal Bank'],['card','Credit card statement','YES Bank RazorpayX · monthly Excel'],['payroll','Payroll register','The F2 workbook with the PAYROLL REGISTER sheet'],['cardmap','Credit card mapping','The F2 workbook · loads the Credit Card Mapping sheet with its mapping and bank payments']];
   const draw=()=>{$('dbody').innerHTML=`<div class="lbl" style="margin-top:0">1 · Which statement are you uploading?</div>
   <div class="pick">${KINDS.map(([v,l,d])=>`<button type="button" data-kind="${v}" class="${k===v?'on':''}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
   <div class="lbl">2 · Choose the file</div>
   <label class="drop" style="display:flex;align-items:center;gap:14px;justify-content:center;cursor:pointer;padding:18px"><span class="btn sm ghost" style="pointer-events:none">Choose file</span><span id="fname" class="${fname?'':'muted'}">${fname?esc(fname):'No file chosen'}</span><input type="file" id="impf" accept=".xlsx,.xls" hidden></label>
   ${k==='card'?`<div class="field" style="margin-top:12px"><label for="impgrp">Statement name (optional)</label><input id="impgrp" placeholder="e.g. YESBANK-NOV2026 — blank uses the latest month in the file"></div>`:''}
   ${k==='payroll'?'<div class="small muted" style="margin-top:10px">Also brings in the Credit Card Mapping sheet if the workbook has it. Payslips already here keep your edits.</div>':''}
+  ${k==='cardmap'?'<div class="small muted" style="margin-top:10px">Loads every card transaction with the vertical, department, category and accrual month typed in the sheet, and links each statement to the bank payments that paid it. Import the Federal Bank statement first so the payments can be found. Anything you already mapped here is kept.</div>':''}
   <div id="impres" class="small" style="margin-top:14px"></div>`;
   $('dfoot').innerHTML='<button class="btn ghost" type="button" data-close>Close</button><span style="flex:1"></span><button class="btn" type="button" data-imp>Import</button>'};
   openDrawer('Import a statement','',draw);

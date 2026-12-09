@@ -81,8 +81,10 @@ export function parseBank(wb: XLSX.WorkBook): BankRow[] | null {
 }
 
 // ---------- Credit card ----------
-export type CardRow = { id: string; d: string; p: string; dr: number; cr: number; grp: string; dedupe: string };
-/** Credit Card Mapping sheet of the F2 workbook. */
+export type CardRow = { id: string; d: string; p: string; dr: number; cr: number; grp: string; dedupe: string; bu?: string; dept?: string; cat?: string; am?: string; note?: string; banks?: string[] };
+const toMonth = (v: Cell) => { const d = ymd(v); return d ? d.slice(0, 7) : ''; };
+/** Credit Card Mapping sheet of the F2 workbook, with the mapping already filled in there:
+ *  vertical, department, category, accrual month, and the bank payment(s) that settled it. */
 export function parseCardSheet(wb: XLSX.WorkBook): CardRow[] | null {
   const ws = wb.Sheets['Credit Card Mapping']; if (!ws) return null;
   const r = rows(ws), hi = findHeader(r, (h) => h.includes('card transaction id'));
@@ -93,8 +95,39 @@ export function parseCardSheet(wb: XLSX.WorkBook): CardRow[] | null {
     const id = txt(row[c('card transaction id')]), d = ymd(row[c('card transaction date')]);
     if (!id || !d) continue;
     const dr = num(row[c('debit amount')]) ?? 0, cr = num(row[c('credit amount')]) ?? 0;
-    out.push({ id, d, p: txt(row[c('particulars / merchant')]), dr, cr, grp: txt(row[c('settlement group id')]) || `YESBANK-${MON[+d.slice(5, 7) - 1]}${d.slice(0, 4)}`, dedupe: `wb|${id}` });
+    const grp = txt(row[c('settlement group id')]) || `YESBANK-${MON[+d.slice(5, 7) - 1]}${d.slice(0, 4)}`;
+    const banks = txt(row[c('linked bank transaction id')]).split(/[;,]/).map((x) => x.trim()).filter(Boolean);
+    out.push({
+      id, d, p: txt(row[c('particulars / merchant')]), dr, cr, grp, dedupe: `wb|${id}`,
+      bu: buName(row[c('business unit')]) ?? '', dept: txt(row[c('department')]), cat: txt(row[c('expense category')]),
+      am: toMonth(row[c('accrual month')]) || d.slice(0, 7), note: txt(row[c('purpose / mapping notes')]), banks,
+    });
   }
+  return out;
+}
+export type Settlement = { grp: string; bankRef: string; d: string; amt: number; desc: string };
+/** The statement table on the right of the Credit Card Mapping sheet: which bank payment settled which statement, and how much. */
+export function parseCardSettlements(wb: XLSX.WorkBook): Settlement[] {
+  const ws = wb.Sheets['Credit Card Mapping']; if (!ws) return [];
+  const r = rows(ws), hi = findHeader(r, (h) => h.includes('card transaction id'));
+  if (hi < 0) return [];
+  const h = r[hi].map(norm), g = h.indexOf('settlement group'), b = h.indexOf('bank transaction id');
+  if (g < 0 || b < 0) return [];
+  const dt = h.indexOf('bank payment date'), am = h.lastIndexOf('bank settlement amount'), ds = h.indexOf('bank description');
+  const out: Settlement[] = [];
+  for (const row of r.slice(hi + 1)) {
+    const grp = txt(row[g]), bankRef = txt(row[b]), amt = num(row[am]);
+    if (!grp || !bankRef || amt == null) continue;
+    out.push({ grp, bankRef, d: ymd(row[dt]) ?? '', amt, desc: ds >= 0 ? txt(row[ds]) : '' });
+  }
+  return out;
+}
+/** BANK-000103 style ids used inside the workbook → date, amount, narration, so each can be found in the imported statement. */
+export function parseWorkbookBankIds(wb: XLSX.WorkBook): Record<string, { d: string; wd: number; p: string }> {
+  const name = wb.SheetNames.find((n) => /bank statement/i.test(n)); if (!name) return {};
+  const rowsB = parseBank({ SheetNames: [name], Sheets: { [name]: wb.Sheets[name] } } as XLSX.WorkBook) ?? [];
+  const out: Record<string, { d: string; wd: number; p: string }> = {};
+  for (const b of rowsB) if (/^BANK-\d+$/.test(b.ref) && b.wd) out[b.ref] = { d: b.d, wd: b.wd, p: b.p };
   return out;
 }
 /** YES Bank RazorpayX card statement: Date · Transaction Details · Merchant Category · Amount (… Dr / … Cr). */

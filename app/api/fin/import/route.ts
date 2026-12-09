@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { apiUser, audit, handler, HttpError } from '@/lib/auth';
-import { readBook, parseBank, parseCardSheet, parseCardStatement, parsePayroll } from '@/lib/finImport';
+import { readBook, parseBank, parseCardSheet, parseCardSettlements, parseWorkbookBankIds, parseCardStatement, parsePayroll } from '@/lib/finImport';
 
 export const maxDuration = 60;
 
@@ -19,16 +19,17 @@ export const POST = handler(async (req) => {
 
   const kind = String(form.get('kind') ?? '');
   const payroll = kind === 'payroll' ? parsePayroll(wb) : null;
-  const cardSheet = kind === 'payroll' ? parseCardSheet(wb) : null;
+  const cardSheet = kind === 'payroll' || kind === 'cardmap' ? parseCardSheet(wb) : null;
   const bank = kind === 'bank' ? parseBank(wb) : null;
   const cardStmt = kind === 'card' ? parseCardStatement(wb, grp) : null;
   const WRONG: Record<string, string> = {
     bank: 'This file does not look like a Federal Bank statement (no Date · Withdrawals · Deposits columns). Check the statement type you picked.',
     card: 'This file does not look like a credit card statement (no Date · Transaction Details · Amount columns). Check the statement type you picked.',
     payroll: 'This workbook has no PAYROLL REGISTER sheet. Check the statement type you picked.',
+    cardmap: 'This workbook has no Credit Card Mapping sheet. Check the statement type you picked.',
   };
   if (!WRONG[kind]) throw new HttpError(400, 'Pick which statement you are uploading');
-  if ((kind === 'bank' && !bank) || (kind === 'card' && !cardStmt) || (kind === 'payroll' && !payroll)) throw new HttpError(400, WRONG[kind]);
+  if ((kind === 'bank' && !bank) || (kind === 'card' && !cardStmt) || (kind === 'payroll' && !payroll) || (kind === 'cardmap' && !cardSheet)) throw new HttpError(400, WRONG[kind]);
 
   if (bank) {
     let added = 0;
@@ -47,12 +48,53 @@ export const POST = handler(async (req) => {
     done.push(`Payroll register: ${added} new payslip${added === 1 ? '' : 's'}, ${payroll.length - added} already there (kept as you edited them)`);
   }
   if (cardSheet) {
-    let added = 0;
-    for (const c of cardSheet) {
-      const r = await sql`INSERT INTO fin_card (id, d, p, dr, cr, grp, dedupe) VALUES (${c.id}, ${c.d}, ${c.p}, ${c.dr}, ${c.cr}, ${c.grp}, ${c.dedupe}) ON CONFLICT DO NOTHING`;
-      added += r.count;
+    // 1. find the bank payments the workbook refers to (BANK-000103 …) inside the imported Federal Bank statement
+    const wbBank = parseWorkbookBankIds(wb), bankDb: Record<string, number | null> = {};
+    const findBank = async (ref: string) => {
+      if (ref in bankDb) return bankDb[ref];
+      const w = wbBank[ref]; let id: number | null = null;
+      if (w) {
+        const hit = await sql`SELECT id FROM fin_bank WHERE d = ${w.d} AND wd = ${w.wd} AND p = ${w.p} ORDER BY id LIMIT 2`;
+        const any = hit.length ? hit : await sql`SELECT id FROM fin_bank WHERE d = ${w.d} AND wd = ${w.wd} ORDER BY id LIMIT 2`;
+        if (any.length === 1 || (any.length && hit.length)) id = any[0].id as number;
+      }
+      return (bankDb[ref] = id);
+    };
+    const sets = parseCardSettlements(wb);
+    // 2. statement-level settlements: which bank payment paid how much of which statement
+    const stmt: Record<string, { net: number; ids: string[] }> = {};
+    for (const c of cardSheet) { const o = (stmt[c.grp] = stmt[c.grp] || { net: 0, ids: [] }); o.net += c.dr - c.cr; o.ids.push(c.id); }
+    const paidBy: Record<string, number | null> = {}, byBank = new Map<number, { grp: string; amt: number }[]>();
+    let missing = 0;
+    for (const g of Object.keys(stmt)) {
+      const ls = sets.filter((x) => x.grp === g), found: { id: number; d: string; amt: number }[] = [];
+      for (const l of ls) { const id = await findBank(l.bankRef); if (id) found.push({ id, d: l.d, amt: l.amt }); else missing++; }
+      for (const f of found) byBank.set(f.id, [...(byBank.get(f.id) ?? []), { grp: g, amt: f.amt }]);
+      const paid = found.reduce((t, f) => t + f.amt, 0);
+      paidBy[g] = found.length && Math.abs(paid - stmt[g].net) <= 10 ? found.sort((a, b) => a.d.localeCompare(b.d) || a.id - b.id).pop()!.id : null;
     }
-    done.push(`Card transactions: ${added} new, ${cardSheet.length - added} already imported`);
+    // 3. the card transactions themselves, with the mapping typed in the workbook (never over what you already mapped here)
+    let added = 0, filled = 0, kept = 0;
+    for (const c of cardSheet) {
+      const data = { bu: c.bu, dept: c.dept, cat: c.cat, am: c.am, note: c.note ?? '' };
+      const [ex] = await sql`SELECT dedupe, data FROM fin_card WHERE id = ${c.id}`;
+      if (ex && ex.dedupe !== c.dedupe) { kept++; continue; }
+      if (!ex) {
+        await sql`INSERT INTO fin_card (id, d, p, dr, cr, grp, paid, data, dedupe) VALUES (${c.id}, ${c.d}, ${c.p}, ${c.dr}, ${c.cr}, ${c.grp}, ${paidBy[c.grp] ?? null}, ${sql.json(data as never)}, ${c.dedupe})`;
+        added++;
+      } else if (!(ex.data && (ex.data as Record<string, string>).dept)) {
+        await sql`UPDATE fin_card SET data = ${sql.json(data as never)}, paid = COALESCE(paid, ${paidBy[c.grp] ?? null}), updated_by = ${user.id}, updated_at = now() WHERE id = ${c.id}`;
+        filled++;
+      } else kept++;
+    }
+    let linked = 0;
+    for (const [bankId, st] of byBank) {
+      const cards = st.flatMap((x) => stmt[x.grp].ids);
+      const data = { cls: 'card', cards, stm: st, note: 'Reconciled with the statement (from the F2 workbook)' };
+      const r = await sql`INSERT INTO fin_bank_map (bank_id, data, updated_by) VALUES (${bankId}, ${sql.json(data as never)}, ${user.id}) ON CONFLICT (bank_id) DO NOTHING`;
+      linked += r.count;
+    }
+    done.push(`Card transactions: ${added} new, ${filled} filled in from the workbook mapping, ${kept} left as they were · ${linked} bank card-bill payments linked to their statements${missing ? ` · ${missing} bank payments not found (import the Federal Bank statement first)` : ''}`);
   }
   if (cardStmt) {
     let added = 0;
