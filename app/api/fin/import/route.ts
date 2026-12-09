@@ -19,7 +19,7 @@ export const POST = handler(async (req) => {
 
   const kind = String(form.get('kind') ?? '');
   const payroll = kind === 'payroll' ? parsePayroll(wb) : null;
-  const cardSheet = kind === 'payroll' || kind === 'cardmap' ? parseCardSheet(wb) : null;
+  const cardSheet = kind === 'cardmap' || kind === 'cardraw' ? parseCardSheet(wb) : null;
   const bank = kind === 'bank' ? parseBank(wb) : null;
   const cardStmt = kind === 'card' ? parseCardStatement(wb, grp) : null;
   const WRONG: Record<string, string> = {
@@ -27,9 +27,10 @@ export const POST = handler(async (req) => {
     card: 'This file does not look like a credit card statement (no Date · Transaction Details · Amount columns). Check the statement type you picked.',
     payroll: 'This workbook has no PAYROLL REGISTER sheet. Check the statement type you picked.',
     cardmap: 'This workbook has no Credit Card Mapping sheet. Check the statement type you picked.',
+    cardraw: 'This workbook has no Credit Card Mapping sheet. Check the statement type you picked.',
   };
   if (!WRONG[kind]) throw new HttpError(400, 'Pick which statement you are uploading');
-  if ((kind === 'bank' && !bank) || (kind === 'card' && !cardStmt) || (kind === 'payroll' && !payroll) || (kind === 'cardmap' && !cardSheet)) throw new HttpError(400, WRONG[kind]);
+  if ((kind === 'bank' && !bank) || (kind === 'card' && !cardStmt) || (kind === 'payroll' && !payroll) || ((kind === 'cardmap' || kind === 'cardraw') && !cardSheet)) throw new HttpError(400, WRONG[kind]);
 
   if (bank) {
     let added = 0;
@@ -47,7 +48,15 @@ export const POST = handler(async (req) => {
     }
     done.push(`Payroll register: ${added} new payslip${added === 1 ? '' : 's'}, ${payroll.length - added} already there (kept as you edited them)`);
   }
-  if (cardSheet) {
+  if (cardSheet && kind === 'cardraw') {
+    // transactions only: nothing is mapped and nothing is linked to a bank payment — you map each one yourself
+    let added = 0;
+    for (const c of cardSheet) {
+      const r = await sql`INSERT INTO fin_card (id, d, p, dr, cr, grp, dedupe) VALUES (${c.id}, ${c.d}, ${c.p}, ${c.dr}, ${c.cr}, ${c.grp}, ${c.dedupe}) ON CONFLICT DO NOTHING`;
+      added += r.count;
+    }
+    done.push(`Card transactions: ${added} new (all unmapped), ${cardSheet.length - added} already imported`);
+  } else if (cardSheet) {
     // 1. find the bank payments the workbook refers to (BANK-000103 …) inside the imported Federal Bank statement
     const wbBank = parseWorkbookBankIds(wb), bankDb: Record<string, number | null> = {};
     const findBank = async (ref: string) => {
