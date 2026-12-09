@@ -404,3 +404,11 @@ BEGIN
     EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM authenticated';
   END IF;
 END $$;
+
+-- Extra choices added from the mapping screens (e.g. new expense categories).
+CREATE TABLE IF NOT EXISTS fin_option (
+  kind text NOT NULL,
+  name text NOT NULL,
+  sort serial,
+  PRIMARY KEY (kind, name)
+);

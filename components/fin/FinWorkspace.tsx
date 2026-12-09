@@ -8,7 +8,7 @@ import { startFin } from './finApp.js';
 import { FIN_CSS } from './finCss.js';
 
 type Row = Record<string, unknown>;
-type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[] };
+type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[]; opts?: { kind: string; name: string }[] };
 
 const SHELL = `<main id="main"></main><div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt" hidden>
@@ -25,7 +25,7 @@ function prepare(raw: Raw) {
   for (const m of raw.maps) { const id = local.get(m.bank_id); if (id) MAPS[id] = m.data; }
   const CARD = raw.card.map((c) => ({ ...(c.data as Row), id: c.id, d: c.d, p: c.p, dr: c.dr, cr: c.cr, grp: c.grp, paid: L(c.paid) }));
   const PAY = raw.pay.map((p) => ({ ...(p.data as Row), id: p.id, fy: p.fy, m: p.m, sid: p.sid, name: p.name, bank: L(p.bank) }));
-  return { BANK, MAPS, CARD, PAY };
+  return { BANK, MAPS, CARD, PAY, XOPTS: raw.opts ?? [] };
 }
 
 async function asJson(r: Response) {

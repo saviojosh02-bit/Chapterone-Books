@@ -3,14 +3,14 @@ import { sql } from '@/lib/db';
 import { apiUser, audit, handler, HttpError } from '@/lib/auth';
 
 type MapIn = { bank: number; map: Record<string, unknown> | null };
-type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string; split?: { bu: string; dept: string; pct: number }[] | null };
+type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string; gst?: number; split?: { bu: string; dept: string; pct: number }[] | null };
 type PayIn = { id: string; bank?: number | null } & Record<string, unknown>;
 const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int']);
 
 /** Saves what changed in the workspace: withdrawal mappings, card transaction mappings, payslip edits. */
 export const POST = handler(async (req) => {
   const user = await apiUser(req);
-  const body = (await req.json()) as { maps?: MapIn[]; cards?: CardIn[]; pays?: PayIn[] };
+  const body = (await req.json()) as { maps?: MapIn[]; cards?: CardIn[]; pays?: PayIn[]; opts?: { kind: string; name: string }[] };
   const maps = body.maps ?? [], cards = body.cards ?? [], pays = body.pays ?? [];
   if (maps.length + cards.length + pays.length > 3000) throw new HttpError(400, 'Too many changes at once');
   for (const m of maps) {
@@ -23,8 +23,12 @@ export const POST = handler(async (req) => {
       else await tx`INSERT INTO fin_bank_map (bank_id, data, updated_by, updated_at) VALUES (${m.bank}, ${tx.json(m.map as never)}, ${user.id}, now())
         ON CONFLICT (bank_id) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()`;
     }
+    for (const o of (body.opts ?? []).slice(0, 50)) {
+      const nm = String(o.name ?? '').trim().slice(0, 80);
+      if (o.kind === 'cat' && nm) await tx`INSERT INTO fin_option (kind, name) VALUES ('cat', ${nm}) ON CONFLICT DO NOTHING`;
+    }
     for (const c of cards) {
-      const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '', split: c.split ?? null };
+      const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '', gst: Number(c.gst) || 0, split: c.split ?? null };
       await tx`UPDATE fin_card SET paid = ${c.paid ?? null}, data = data || ${tx.json(data)}, updated_by = ${user.id}, updated_at = now() WHERE id = ${c.id}`;
     }
     for (const p of pays) {
