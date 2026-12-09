@@ -87,7 +87,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
   return (
     <div className="rv">
       <div className="rv-bar">
-        <div><h1>Revenue</h1><div className="muted small">Showing {plabel}{vname ? ` · ${vname}` : ' · all verticals'}</div></div>
+        <h1>Revenue</h1>
         <div className="rv-filters">
           <Sel id="rv-fy" label="Year" on value={String(fy)} onChange={(x) => router.push(`/revenue?fy=${x}`)} opts={fyOptions.map((y) => [String(y), fyl(y)])} />
           <Sel id="rv-q" label="Quarter" on={!!q} value={String(q)} onChange={(x) => { setQ(+x); setM(''); }} opts={[['0', 'All'], ...[1, 2, 3, 4].map((n) => [String(n), `Q${n} · ${QN[n - 1]}`] as [string, string])]} />
