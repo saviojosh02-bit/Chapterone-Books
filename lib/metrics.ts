@@ -28,11 +28,14 @@ export async function summary(p: Period, fl: Filters = {}) {
     FROM revenue_entries
     WHERE month >= ${p.from} AND month < ${p.to} ${where(fl, { entity: 'entity_id', bu: 'bu_id' })}`;
 
-  const pAcc = sql<{ source: string; amount: number }[]>`
-    SELECT source, coalesce(sum(amount),0)::numeric AS amount FROM v_accrual_lines
+  const pAcc = sql`
+    SELECT coalesce(sum(amount),0)::numeric AS accrued,
+           coalesce(sum(amount) FILTER (WHERE source = 'bank'),0)::numeric AS accrued_bank,
+           coalesce(sum(amount) FILTER (WHERE source = 'card'),0)::numeric AS accrued_card,
+           coalesce(sum(amount) FILTER (WHERE source = 'accrual'),0)::numeric AS accrued_recorded
+    FROM v_accrual_lines
     WHERE accrual_month >= ${p.from} AND accrual_month < ${p.to}
-      ${where(fl, { entity: 'entity_id', bu: 'bu_id', dept: 'department_id' })}
-    GROUP BY source`;
+      ${where(fl, { entity: 'entity_id', bu: 'bu_id', dept: 'department_id' })}`;
 
   const pCash = sql`
     SELECT coalesce(sum(amount),0)::numeric AS paid FROM v_cash_paid_lines
@@ -62,33 +65,39 @@ export async function summary(p: Period, fl: Filters = {}) {
            coalesce(sum(CASE WHEN ct.txn_type='refund' THEN ct.amount END),0)::numeric AS refunds,
            coalesce(sum(CASE WHEN ct.txn_type='payment' THEN ct.amount END),0)::numeric AS payments,
            coalesce(sum(CASE WHEN ct.category IS NULL AND ct.txn_type='purchase' THEN ct.amount
-                             WHEN ct.category IS NULL AND ct.txn_type='refund' THEN -ct.amount END),0)::numeric AS unmapped,
-           count(*) FILTER (WHERE ct.category IS NULL AND ct.txn_type <> 'payment')::int AS unmapped_count
+                             WHEN ct.category IS NULL AND ct.txn_type='refund' THEN -ct.amount END),0)::numeric AS card_unmapped,
+           count(*) FILTER (WHERE ct.category IS NULL AND ct.txn_type <> 'payment')::int AS card_unmapped_count
     FROM card_transactions ct JOIN card_accounts ca ON ca.id = ct.card_account_id
     WHERE ct.txn_date >= ${p.from} AND ct.txn_date < ${p.to} ${where(fl, { entity: 'ca.entity_id' })}`;
 
-  // Independent queries: run together so the page pays for one database round trip, not six.
-  const [[rev], accruedBySource, [cash], [dep], [wd], [card]] = await Promise.all([pRev, pAcc, pCash, pDep, pWd, pCard]);
-  const accrued = accruedBySource.reduce((s, r) => s + r.amount, 0);
+  // Each aggregate returns one row, so joining them cannot multiply the amounts.
+  const [row] = await sql`
+    SELECT rev.*, acc.*, cash.*, dep.*, wd.*, card.*
+    FROM (${pRev}) AS rev
+    CROSS JOIN (${pAcc}) AS acc
+    CROSS JOIN (${pCash}) AS cash
+    CROSS JOIN (${pDep}) AS dep
+    CROSS JOIN (${pWd}) AS wd
+    CROSS JOIN (${pCard}) AS card`;
 
-  const bySrc = (s: string) => accruedBySource.find((r) => r.source === s)?.amount ?? 0;
   return {
-    invoices: rev.invoices as number, cash: rev.cash as number,
-    invoicesEntered: rev.invoices_entered as number, cashEntered: rev.cash_entered as number,
-    billingTarget: rev.billing_target as number | null, collectionTarget: rev.collection_target as number | null,
-    invoicesVsTarget: rev.invoices_vs_target as number, cashVsTarget: rev.cash_vs_target as number,
-    accrued, accruedBank: bySrc('bank'), accruedCard: bySrc('card'), accruedRecorded: bySrc('accrual'),
-    cashPaid: cash.paid as number,
-    deposits: dep.deposits as number, bankOperatingIncome: dep.operating_income as number,
-    depositsUnclassified: dep.unclassified as number, depositsUnclassifiedCount: dep.unclassified_count as number,
-    outflow: wd.outflow as number, wdOperating: wd.operating as number, wdNonOperating: wd.non_operating as number,
-    wdInternal: wd.internal_transfer as number, wdUnmapped: wd.unmapped as number,
-    cardPurchases: card.purchases as number, cardRefunds: card.refunds as number, cardPayments: card.payments as number,
-    cardUnmapped: card.unmapped as number,
-    unmappedAmount: (wd.unmapped as number) + (card.unmapped as number),
-    awaitingCount: (wd.unmapped_count as number) + (card.unmapped_count as number) + (wd.settlement_open_count as number),
-    awaitingBank: wd.unmapped_count as number, awaitingCard: card.unmapped_count as number,
-    settlementsOpen: wd.settlement_open_count as number,
+    invoices: row.invoices as number, cash: row.cash as number,
+    invoicesEntered: row.invoices_entered as number, cashEntered: row.cash_entered as number,
+    billingTarget: row.billing_target as number | null, collectionTarget: row.collection_target as number | null,
+    invoicesVsTarget: row.invoices_vs_target as number, cashVsTarget: row.cash_vs_target as number,
+    accrued: row.accrued as number, accruedBank: row.accrued_bank as number,
+    accruedCard: row.accrued_card as number, accruedRecorded: row.accrued_recorded as number,
+    cashPaid: row.paid as number,
+    deposits: row.deposits as number, bankOperatingIncome: row.operating_income as number,
+    depositsUnclassified: row.unclassified as number, depositsUnclassifiedCount: row.unclassified_count as number,
+    outflow: row.outflow as number, wdOperating: row.operating as number, wdNonOperating: row.non_operating as number,
+    wdInternal: row.internal_transfer as number, wdUnmapped: row.unmapped as number,
+    cardPurchases: row.purchases as number, cardRefunds: row.refunds as number, cardPayments: row.payments as number,
+    cardUnmapped: row.card_unmapped as number,
+    unmappedAmount: (row.unmapped as number) + (row.card_unmapped as number),
+    awaitingCount: (row.unmapped_count as number) + (row.card_unmapped_count as number) + (row.settlement_open_count as number),
+    awaitingBank: row.unmapped_count as number, awaitingCard: row.card_unmapped_count as number,
+    settlementsOpen: row.settlement_open_count as number,
   };
 }
 
