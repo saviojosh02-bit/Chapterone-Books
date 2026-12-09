@@ -1,0 +1,312 @@
+-- Chapterone Books schema. Idempotent: safe to run on every deploy.
+-- Amount sign conventions:
+--   bank_transactions.amount : + deposit, - withdrawal (as on the statement)
+--   card_transactions.amount : always positive; txn_type says purchase / refund / payment
+--   allocations.amount       : + expense, - expense reduction (card refunds)
+
+CREATE TABLE IF NOT EXISTS users (
+  id            serial PRIMARY KEY,
+  email         text NOT NULL UNIQUE,
+  name          text NOT NULL DEFAULT '',
+  password_hash text NOT NULL,
+  role          text NOT NULL DEFAULT 'member' CHECK (role IN ('admin','member')),
+  active        boolean NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash text PRIMARY KEY,
+  user_id    int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS invites (
+  token_hash text PRIMARY KEY,
+  email      text NOT NULL,
+  name       text NOT NULL DEFAULT '',
+  role       text NOT NULL DEFAULT 'member',
+  invited_by int REFERENCES users(id),
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash text PRIMARY KEY,
+  user_id    int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz
+);
+
+-- Reference data -----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS entities (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, short_name text NOT NULL DEFAULT '', sort int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS business_units (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, active boolean NOT NULL DEFAULT true, sort int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS departments (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, active boolean NOT NULL DEFAULT true, sort int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS expense_categories (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, active boolean NOT NULL DEFAULT true, sort int NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS bank_accounts (
+  id serial PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  bank text NOT NULL DEFAULT '',
+  last4 text NOT NULL DEFAULT '',
+  entity_id int NOT NULL REFERENCES entities(id),
+  active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS card_accounts (
+  id serial PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  issuer text NOT NULL DEFAULT '',
+  last4 text NOT NULL DEFAULT '',
+  entity_id int NOT NULL REFERENCES entities(id),
+  active boolean NOT NULL DEFAULT true
+);
+
+-- Revenue (manual monthly totals) -----------------------------------------
+-- One record per month + entity + business unit. NULL = "Not entered"; 0 = entered ₹0.
+CREATE TABLE IF NOT EXISTS revenue_entries (
+  id serial PRIMARY KEY,
+  month date NOT NULL CHECK (extract(day FROM month) = 1),
+  entity_id int NOT NULL REFERENCES entities(id),
+  bu_id int NOT NULL REFERENCES business_units(id),
+  invoices_raised numeric(14,2),
+  cash_received numeric(14,2),
+  billing_target numeric(14,2),
+  collection_target numeric(14,2),
+  notes text NOT NULL DEFAULT '',
+  updated_by int REFERENCES users(id),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (month, entity_id, bu_id)
+);
+
+-- Statement imports ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS statement_imports (
+  id serial PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('bank','card')),
+  bank_account_id int REFERENCES bank_accounts(id),
+  card_account_id int REFERENCES card_accounts(id),
+  filename text NOT NULL,
+  column_map jsonb NOT NULL DEFAULT '{}',
+  rows_total int NOT NULL DEFAULT 0,
+  rows_imported int NOT NULL DEFAULT 0,
+  rows_skipped int NOT NULL DEFAULT 0,
+  rows_duplicate int NOT NULL DEFAULT 0,
+  imported_by int REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS bank_transactions (
+  id serial PRIMARY KEY,
+  bank_account_id int NOT NULL REFERENCES bank_accounts(id),
+  import_id int REFERENCES statement_imports(id) ON DELETE CASCADE,
+  source_row int,
+  txn_date date NOT NULL,
+  orig_date text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  reference text NOT NULL DEFAULT '',
+  orig_amount text NOT NULL DEFAULT '',
+  amount numeric(14,2) NOT NULL,
+  raw jsonb NOT NULL DEFAULT '{}',
+  dedupe_key text NOT NULL,
+  -- withdrawals: operating_expense | accrual_payment | card_settlement | non_operating | internal_transfer
+  -- deposits:    operating_income | non_operating_income | internal_transfer
+  -- NULL = awaiting mapping
+  category text,
+  notes text NOT NULL DEFAULT '',
+  mapped_by int REFERENCES users(id),
+  mapped_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_txn_date_idx ON bank_transactions (txn_date);
+CREATE INDEX IF NOT EXISTS bank_txn_dedupe_idx ON bank_transactions (bank_account_id, dedupe_key);
+
+CREATE TABLE IF NOT EXISTS card_transactions (
+  id serial PRIMARY KEY,
+  card_account_id int NOT NULL REFERENCES card_accounts(id),
+  import_id int REFERENCES statement_imports(id) ON DELETE CASCADE,
+  source_row int,
+  txn_date date NOT NULL,
+  orig_date text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  reference text NOT NULL DEFAULT '',
+  orig_amount text NOT NULL DEFAULT '',
+  amount numeric(14,2) NOT NULL CHECK (amount >= 0),
+  txn_type text NOT NULL CHECK (txn_type IN ('purchase','refund','payment')),
+  raw jsonb NOT NULL DEFAULT '{}',
+  dedupe_key text NOT NULL,
+  category text CHECK (category IN ('operating','non_operating')), -- NULL = awaiting mapping (purchases/refunds)
+  notes text NOT NULL DEFAULT '',
+  mapped_by int REFERENCES users(id),
+  mapped_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS card_txn_date_idx ON card_transactions (txn_date);
+CREATE INDEX IF NOT EXISTS card_txn_dedupe_idx ON card_transactions (card_account_id, dedupe_key);
+
+-- Accrued expenses recorded before payment ------------------------------------
+CREATE TABLE IF NOT EXISTS accrued_expenses (
+  id serial PRIMARY KEY,
+  entity_id int NOT NULL REFERENCES entities(id),
+  vendor text NOT NULL DEFAULT '',
+  description text NOT NULL DEFAULT '',
+  accrual_month date NOT NULL CHECK (extract(day FROM accrual_month) = 1),
+  amount numeric(14,2) NOT NULL CHECK (amount > 0),
+  -- bank: settled by linking bank withdrawals; deducted: netted at source (e.g. Razorpay fee) on paid_date
+  paid_via text NOT NULL DEFAULT 'bank' CHECK (paid_via IN ('bank','deducted')),
+  paid_date date,
+  notes text NOT NULL DEFAULT '',
+  created_by int REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Expense allocations (mapping + splits). Exactly one source.
+CREATE TABLE IF NOT EXISTS allocations (
+  id serial PRIMARY KEY,
+  bank_txn_id int REFERENCES bank_transactions(id) ON DELETE CASCADE,
+  card_txn_id int REFERENCES card_transactions(id) ON DELETE CASCADE,
+  accrued_expense_id int REFERENCES accrued_expenses(id) ON DELETE CASCADE,
+  bu_id int NOT NULL REFERENCES business_units(id),
+  department_id int REFERENCES departments(id),
+  category_id int NOT NULL REFERENCES expense_categories(id),
+  accrual_month date NOT NULL CHECK (extract(day FROM accrual_month) = 1),
+  amount numeric(14,2) NOT NULL,
+  memo text NOT NULL DEFAULT '',
+  CHECK (num_nonnulls(bank_txn_id, card_txn_id, accrued_expense_id) = 1)
+);
+CREATE INDEX IF NOT EXISTS alloc_month_idx ON allocations (accrual_month);
+
+-- Bank withdrawal paying an accrued expense
+CREATE TABLE IF NOT EXISTS accrual_payments (
+  id serial PRIMARY KEY,
+  bank_txn_id int NOT NULL REFERENCES bank_transactions(id) ON DELETE CASCADE,
+  accrued_expense_id int NOT NULL REFERENCES accrued_expenses(id) ON DELETE CASCADE,
+  amount numeric(14,2) NOT NULL CHECK (amount > 0)
+);
+
+-- Bank withdrawal settling card charges (full or partial). Amount is signed like the
+-- card charge's effect on the bill: + purchase, - refund.
+CREATE TABLE IF NOT EXISTS card_settlements (
+  id serial PRIMARY KEY,
+  bank_txn_id int NOT NULL REFERENCES bank_transactions(id) ON DELETE CASCADE,
+  card_txn_id int NOT NULL REFERENCES card_transactions(id) ON DELETE CASCADE,
+  amount numeric(14,2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id bigserial PRIMARY KEY,
+  user_id int REFERENCES users(id),
+  action text NOT NULL,
+  detail jsonb NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Views ------------------------------------------------------------------------
+-- Every accrued operating expense line, by accrual month.
+CREATE OR REPLACE VIEW v_accrual_lines AS
+SELECT a.id AS allocation_id, a.accrual_month, a.bu_id, a.department_id, a.category_id, a.amount, a.memo,
+       CASE WHEN a.bank_txn_id IS NOT NULL THEN 'bank'
+            WHEN a.card_txn_id IS NOT NULL THEN 'card' ELSE 'accrual' END AS source,
+       coalesce(a.bank_txn_id, a.card_txn_id, a.accrued_expense_id) AS source_id,
+       coalesce(ba.entity_id, ca.entity_id, ae.entity_id) AS entity_id,
+       bt.bank_account_id, ct.card_account_id,
+       coalesce(bt.txn_date, ct.txn_date, ae.accrual_month) AS source_date,
+       coalesce(bt.description, ct.description, nullif(ae.vendor || ' — ' || ae.description, ' — ')) AS description
+FROM allocations a
+LEFT JOIN bank_transactions bt ON bt.id = a.bank_txn_id
+LEFT JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+LEFT JOIN card_transactions ct ON ct.id = a.card_txn_id
+LEFT JOIN card_accounts ca ON ca.id = ct.card_account_id
+LEFT JOIN accrued_expenses ae ON ae.id = a.accrued_expense_id
+WHERE (a.bank_txn_id IS NULL OR bt.category = 'operating_expense')
+  AND (a.card_txn_id IS NULL OR ct.category = 'operating');
+
+-- Every operating cash payment line, by payment date, attributed to BU/dept/category
+-- in proportion to the allocations of what was paid.
+CREATE OR REPLACE VIEW v_cash_paid_lines AS
+-- 1. direct operating withdrawals
+SELECT bt.txn_date AS paid_date, bt.bank_account_id, ba.entity_id, a.bu_id, a.department_id, a.category_id,
+       a.amount, 'direct'::text AS kind, bt.id AS bank_txn_id, bt.description
+FROM allocations a
+JOIN bank_transactions bt ON bt.id = a.bank_txn_id AND bt.category = 'operating_expense'
+JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+UNION ALL
+-- 2. withdrawals paying accrued expenses
+SELECT bt.txn_date, bt.bank_account_id, ba.entity_id, a.bu_id, a.department_id, a.category_id,
+       round(ap.amount * a.amount / ae.amount, 2), 'accrual_payment', bt.id, bt.description
+FROM accrual_payments ap
+JOIN bank_transactions bt ON bt.id = ap.bank_txn_id AND bt.category = 'accrual_payment'
+JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+JOIN accrued_expenses ae ON ae.id = ap.accrued_expense_id
+JOIN allocations a ON a.accrued_expense_id = ae.id
+UNION ALL
+-- 3. card bill settlements, portion linked to operating card charges
+SELECT bt.txn_date, bt.bank_account_id, ba.entity_id, a.bu_id, a.department_id, a.category_id,
+       round(cs.amount * a.amount / (CASE WHEN ct.txn_type = 'refund' THEN -ct.amount ELSE ct.amount END), 2),
+       'card_settlement', bt.id, bt.description
+FROM card_settlements cs
+JOIN bank_transactions bt ON bt.id = cs.bank_txn_id AND bt.category = 'card_settlement'
+JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+JOIN card_transactions ct ON ct.id = cs.card_txn_id AND ct.category = 'operating' AND ct.amount <> 0
+JOIN allocations a ON a.card_txn_id = ct.id
+UNION ALL
+-- 4. accrued expenses deducted at source (e.g. Razorpay fees netted from settlements)
+SELECT ae.paid_date, NULL::int, ae.entity_id, a.bu_id, a.department_id, a.category_id,
+       a.amount, 'deducted', NULL::int, ae.vendor || ' — ' || ae.description
+FROM accrued_expenses ae
+JOIN allocations a ON a.accrued_expense_id = ae.id
+WHERE ae.paid_via = 'deducted' AND ae.paid_date IS NOT NULL;
+
+-- Each withdrawal split into operating / non-operating / internal / unmapped.
+CREATE OR REPLACE VIEW v_withdrawal_split AS
+WITH s AS (
+  SELECT cs.bank_txn_id,
+         sum(cs.amount) FILTER (WHERE ct.category = 'operating') AS op,
+         sum(cs.amount) FILTER (WHERE ct.category = 'non_operating') AS nonop,
+         sum(cs.amount) FILTER (WHERE ct.category IS NULL) AS unm,
+         sum(cs.amount) AS linked
+  FROM card_settlements cs JOIN card_transactions ct ON ct.id = cs.card_txn_id
+  GROUP BY cs.bank_txn_id
+)
+SELECT bt.id AS bank_txn_id, bt.bank_account_id, ba.entity_id, bt.txn_date, -bt.amount AS outflow, bt.category,
+  CASE WHEN bt.category IN ('operating_expense','accrual_payment') THEN -bt.amount
+       WHEN bt.category = 'card_settlement' THEN coalesce(s.op,0) ELSE 0 END AS operating,
+  CASE WHEN bt.category = 'non_operating' THEN -bt.amount
+       WHEN bt.category = 'card_settlement' THEN coalesce(s.nonop,0) ELSE 0 END AS non_operating,
+  CASE WHEN bt.category = 'internal_transfer' THEN -bt.amount ELSE 0 END AS internal_transfer,
+  CASE WHEN bt.category IS NULL THEN -bt.amount
+       WHEN bt.category = 'card_settlement' THEN coalesce(s.unm,0) + (-bt.amount - coalesce(s.linked,0)) ELSE 0 END AS unmapped
+FROM bank_transactions bt
+JOIN bank_accounts ba ON ba.id = bt.bank_account_id
+LEFT JOIN s ON s.bank_txn_id = bt.id
+WHERE bt.amount < 0;
+
+-- Seed reference data (only inserts what is missing) -------------------------------
+INSERT INTO entities (name, short_name, sort) VALUES
+  ('Chapterone LLP','LLP',1), ('Chapterone Sole Proprietorship','Sole Prop',2)
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO business_units (name, sort) VALUES
+  ('Chapterone',1),('Connectadot',2),('Artico',3),('Clefverse',4),('Pitone',5)
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO departments (name, sort) VALUES
+  ('Tutor Cost',1),('Core Team',2),('Tech',3),('Ads',4),('Marketing',5),('Sales',6),
+  ('Operations',7),('Finance',8),('HR',9),('Administration',10),('R&D',11),('Internal Expense',12),('Other',13)
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO expense_categories (name, sort) VALUES
+  ('Payroll Payment',1),('Meta Advertising',2),('Google Advertising',3),('Zoho Subscription',4),
+  ('ChatGPT Subscription',5),('Claude Subscription',6),('Microsoft Subscription',7),('WATI Subscription',8),
+  ('Software / CRM Tool',9),('Software / Hosting',10),('AI API / Tools',11),('Professional Fees',12),
+  ('Shoot Production',13),('Research Material',14),('Food & Refreshments',15),('Fuel & Travel',16),
+  ('Travel / Accommodation',17),('Mobile Recharge',18),('Card Fees',19),('Card GST Charges',20),
+  ('Foreign Currency Card Fee',21),('Payment Processing Fees',22),('Tax',23),('TDS Payment',24),
+  ('RCM Amount',25),('Statutory Compliance',26),('Donation',27),('Miscellaneous Expense',28)
+ON CONFLICT (name) DO NOTHING;
