@@ -25,7 +25,7 @@ export const POST = handler(async (req) => {
     }
     for (const o of (body.opts ?? []).slice(0, 50)) {
       const nm = String(o.name ?? '').trim().slice(0, 80);
-      if (o.kind === 'cat' && nm) await tx`INSERT INTO fin_option (kind, name) VALUES ('cat', ${nm}) ON CONFLICT DO NOTHING`;
+      if (o.kind === 'cat' && nm) await tx`INSERT INTO expense_categories (name, sort) VALUES (${nm}, (SELECT coalesce(max(sort),0)+1 FROM expense_categories)) ON CONFLICT (name) DO UPDATE SET active = true`;
     }
     for (const c of cards) {
       const data = { bu: c.bu ?? '', dept: c.dept ?? '', cat: c.cat ?? '', am: c.am ?? null, note: c.note ?? '', gst: Number(c.gst) || 0, split: c.split ?? null };
