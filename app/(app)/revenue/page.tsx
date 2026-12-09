@@ -23,7 +23,7 @@ export default async function Revenue({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <RevenueDashboard key={fy} fy={fy} fyOptions={fyOptions.sort()} entities={entities} bus={bus} rows={[...rows]} />
-      <RevenueEntry entities={entities} bus={bus} defaultMonth={currentMonth()} />
+      <RevenueEntry entities={entities} bus={bus} defaultMonth={currentMonth()} fyOptions={fyOptions} />
     </>
   );
 }
