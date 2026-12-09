@@ -167,16 +167,20 @@ const PAY_COLS: Record<string, string> = {
   'retention %': 'retp', 'retention amount': 'ret', 'retention cash treatment': 'rett', 'employee pf': 'epf', 'employer pf': 'erpf',
   'professional tax': 'pt', 'welfare/lwf': 'lwf', 'other compliance': 'oc', 'salary hold amount': 'hold', 'retention release': 'rel',
   'exit/fnf adjustment': 'fnf', 'net payable': 'net', 'approval status': 'appr', 'payment status': 'pst', 'standard pay date': 'spd',
-  'employer cost / ctc': 'ctc', 'payroll link id': 'id',
+  'employer cost / ctc': 'ctc', 'payroll link id': 'id', 'final gross pay': 'gross', 'salary hold': 'hold', 'master status': 'ms', 'actual pay date': 'apd',
 };
-const PAY_TEXT = new Set(['fy', 'm', 'sid', 'name', 'wt', 'role', 'bu', 'rett', 'appr', 'pst', 'spd', 'id']);
+const PAY_TEXT = new Set(['ms', 'apd', 'fy', 'm', 'sid', 'name', 'wt', 'role', 'bu', 'rett', 'appr', 'pst', 'spd', 'id']);
 export type PayRow = { id: string; fy: string; m: string; sid: string; name: string; data: Record<string, unknown> };
-export function parsePayroll(wb: XLSX.WorkBook): PayRow[] | null {
-  const ws = wb.Sheets['PAYROLL REGISTER']; if (!ws) return null;
-  const r = rows(ws), hi = findHeader(r, (h) => h.includes('staff id') && h.includes('net payable'));
+const MONTHS_LONG = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** The payroll register: any sheet with Staff ID … Net Payable headers. Month comes from a Payroll Month column, else the month named in the file name, else the month before the pay date. */
+export function parsePayroll(wb: XLSX.WorkBook, fileName = ''): PayRow[] | null {
+  const names = ['PAYROLL REGISTER', ...wb.SheetNames.filter((n) => n !== 'PAYROLL REGISTER')];
+  let r: Cell[][] = [], hi = -1;
+  for (const n of names) { const ws = wb.Sheets[n]; if (!ws) continue; r = rows(ws); hi = findHeader(r, (h) => h.includes('staff id') && h.includes('net payable')); if (hi >= 0) break; }
   if (hi < 0) return null;
   const h = r[hi].map(norm), idx: [number, string][] = [];
   h.forEach((x, i) => { const k = PAY_COLS[x]; if (k && !idx.some(([, kk]) => kk === k)) idx.push([i, k]); });
+  const fm = MONTHS_LONG.findIndex((m) => new RegExp('(^|[^a-z])' + m, 'i').test(fileName.replace(/^.*[\\/]/, '')));
   const out: PayRow[] = [];
   for (const row of r.slice(hi + 1)) {
     const o: Record<string, unknown> = {};
@@ -184,10 +188,21 @@ export function parsePayroll(wb: XLSX.WorkBook): PayRow[] | null {
       const v = row[i];
       if (k === 'm') o.m = ymd(v)?.slice(0, 7) ?? null;
       else if (k === 'bu') o.bu = buName(v);
+      else if (k === 'spd' || k === 'apd') o[k] = ymd(v) ?? (txt(v) || null);
       else if (PAY_TEXT.has(k)) o[k] = txt(v) || null;
       else o[k] = num(v);
     }
-    if (!o.id || !o.sid || !o.m) continue;
+    if (!o.sid) continue;
+    if (!o.m) {
+      const sp = typeof o.spd === 'string' && /^\d{4}-\d{2}/.test(o.spd) ? o.spd : null;
+      if (!sp) continue;
+      let y = +sp.slice(0, 4), mo = +sp.slice(5, 7) - 1;
+      if (fm >= 0) { if (fm > mo) y -= 1; mo = fm; } else { mo -= 1; if (mo < 0) { mo = 11; y -= 1; } }
+      o.m = `${y}-${String(mo + 1).padStart(2, '0')}`;
+    }
+    if (!(+(o.gross as number) || +(o.net as number))) continue; // nothing to pay this month
+    if (o.base == null) o.base = o.gross ?? 0;
+    if (o.id == null) o.id = `PR-${o.m}-${o.sid}`;
     const fy = (o.fy as string) || (() => { const y = +String(o.m).slice(0, 4), s = +String(o.m).slice(5) >= 4 ? y : y - 1; return `FY${String(s).slice(2)}-${String(s + 1).slice(2)}`; })();
     out.push({ id: o.id as string, fy, m: o.m as string, sid: o.sid as string, name: (o.name as string) || '', data: { ...o, fy } });
   }

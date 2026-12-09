@@ -419,3 +419,18 @@ CREATE TABLE IF NOT EXISTS fin_note (
   body text NOT NULL DEFAULT '',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Import history: every upload is recorded so a whole import can be deleted again.
+CREATE TABLE IF NOT EXISTS fin_import (
+  id serial PRIMARY KEY,
+  kind text NOT NULL,
+  filename text NOT NULL DEFAULT '',
+  summary text NOT NULL DEFAULT '',
+  imported_by int,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE fin_bank ADD COLUMN IF NOT EXISTS batch int;
+ALTER TABLE fin_card ADD COLUMN IF NOT EXISTS batch int;
+ALTER TABLE fin_card ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE fin_payslip ADD COLUMN IF NOT EXISTS batch int;
+ALTER TABLE fin_payslip ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();

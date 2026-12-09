@@ -16,16 +16,17 @@ export const POST = handler(async (req) => {
   let wb;
   try { wb = readBook(await file.arrayBuffer()); } catch { throw new HttpError(400, 'Could not read this file — upload the Excel (.xlsx) file'); }
   const done: string[] = [];
+  const [{ t0 }] = await sql`SELECT clock_timestamp() AS t0`;
 
   const kind = String(form.get('kind') ?? '');
-  const payroll = kind === 'payroll' ? parsePayroll(wb) : null;
+  const payroll = kind === 'payroll' ? parsePayroll(wb, file.name) : null;
   const cardSheet = kind === 'cardmap' || kind === 'cardraw' ? parseCardSheet(wb) : null;
   const bank = kind === 'bank' ? parseBank(wb) : null;
   const cardStmt = kind === 'card' ? parseCardStatement(wb, grp) : null;
   const WRONG: Record<string, string> = {
     bank: 'This file does not look like a Federal Bank statement (no Date · Withdrawals · Deposits columns). Check the statement type you picked.',
     card: 'This file does not look like a credit card statement (no Date · Transaction Details · Amount columns). Check the statement type you picked.',
-    payroll: 'This workbook has no PAYROLL REGISTER sheet. Check the statement type you picked.',
+    payroll: 'This file does not look like the payroll register (no Staff ID · Net Payable columns). Check the file you picked.',
     cardmap: 'This workbook has no Credit Card Mapping sheet. Check the statement type you picked.',
     cardraw: 'This workbook has no Credit Card Mapping sheet. Check the statement type you picked.',
   };
@@ -43,10 +44,10 @@ export const POST = handler(async (req) => {
   if (payroll) {
     let added = 0;
     for (const p of payroll) {
-      const r = await sql`INSERT INTO fin_payslip (id, fy, m, sid, name, data) VALUES (${p.id}, ${p.fy}, ${p.m}, ${p.sid}, ${p.name}, ${sql.json(p.data as never)}) ON CONFLICT (id) DO NOTHING`;
+      const r = await sql`INSERT INTO fin_payslip (id, fy, m, sid, name, data) SELECT ${p.id}, ${p.fy}, ${p.m}, ${p.sid}, ${p.name}, ${sql.json(p.data as never)} WHERE NOT EXISTS (SELECT 1 FROM fin_payslip WHERE sid = ${p.sid} AND m = ${p.m}) ON CONFLICT (id) DO NOTHING`;
       added += r.count;
     }
-    done.push(`Payroll register: ${added} new payslip${added === 1 ? '' : 's'}, ${payroll.length - added} already there (kept as you edited them)`);
+    done.push(`Payroll register ${payroll[0]?.m ?? ''}: ${added} new payslip${added === 1 ? '' : 's'}, ${payroll.length - added} already there (kept as you edited them)`);
   }
   if (cardSheet && kind === 'cardraw') {
     // transactions only: nothing is mapped and nothing is linked to a bank payment — you map each one yourself
@@ -118,6 +119,11 @@ export const POST = handler(async (req) => {
     done.push(`Card statement ${cardStmt[0]?.grp ?? ''}: ${added} new transaction${added === 1 ? '' : 's'}, ${cardStmt.length - added} already imported`);
   }
   if (!done.length) throw new HttpError(400, 'This file was not recognised. Upload the Federal Bank statement, the YES Bank card statement, or the F2 workbook.');
+  const summary = done.join(' · ');
+  const [imp] = await sql`INSERT INTO fin_import (kind, filename, summary, imported_by) VALUES (${kind}, ${file.name.slice(0, 200)}, ${summary}, ${user.id}) RETURNING id`;
+  await sql`UPDATE fin_bank SET batch = ${imp.id} WHERE batch IS NULL AND created_at >= ${t0}`;
+  await sql`UPDATE fin_card SET batch = ${imp.id} WHERE batch IS NULL AND created_at >= ${t0}`;
+  await sql`UPDATE fin_payslip SET batch = ${imp.id} WHERE batch IS NULL AND created_at >= ${t0}`;
   await audit(user.id, 'fin_import', { file: file.name, done });
-  return NextResponse.json({ ok: true, summary: done.join(' · ') });
+  return NextResponse.json({ ok: true, summary });
 });

@@ -8,7 +8,7 @@ import { startFin } from './finApp.js';
 import { FIN_CSS } from './finCss.js';
 
 type Row = Record<string, unknown>;
-type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[]; lists?: { bus: string[]; depts: string[]; cats: string[] }; notes?: Record<string, string> };
+type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[]; lists?: { bus: string[]; depts: string[]; cats: string[] }; notes?: Record<string, string>; imports?: Row[] };
 
 const SHELL = `<main id="main"></main><div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt" hidden>
@@ -25,7 +25,7 @@ function prepare(raw: Raw) {
   for (const m of raw.maps) { const id = local.get(m.bank_id); if (id) MAPS[id] = m.data; }
   const CARD = raw.card.map((c) => ({ ...(c.data as Row), id: c.id, d: c.d, p: c.p, dr: c.dr, cr: c.cr, grp: c.grp, paid: L(c.paid) }));
   const PAY = raw.pay.map((p) => ({ ...(p.data as Row), id: p.id, fy: p.fy, m: p.m, sid: p.sid, name: p.name, bank: L(p.bank) }));
-  return { BANK, MAPS, CARD, PAY, LISTS: raw.lists ?? null, NOTES: raw.notes ?? {} };
+  return { BANK, MAPS, CARD, PAY, LISTS: raw.lists ?? null, NOTES: raw.notes ?? {}, IMPORTS: raw.imports ?? [] };
 }
 
 async function asJson(r: Response) {
@@ -50,6 +50,7 @@ export default function FinWorkspace({ view, acct, openImport }: { view: 'bankin
         root.innerHTML = `<style>${FIN_CSS}</style>${SHELL}`;
         const api = {
           save: (out: unknown) => fetch('/api/fin/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).then(asJson),
+          remove: (body: unknown) => fetch('/api/fin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(asJson),
           importFile: (f: File, grp: string, kind: string) => { const fd = new FormData(); fd.append('file', f); fd.append('grp', grp); fd.append('kind', kind); return fetch('/api/fin/import', { method: 'POST', body: fd }).then(asJson); },
           reload: () => setNonce((n) => n + 1),
         };
