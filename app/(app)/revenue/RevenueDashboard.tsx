@@ -99,6 +99,9 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
         </div>
       </div>
 
+      {t.inv == null && t.cash == null && (
+        <div className="rv2-empty">No revenue entered for {pshort}{vname ? ` · ${vname}` : ''} yet. <button type="button" onClick={openEntry}>＋ Add a month</button></div>
+      )}
       <div className="rv2-top">
         <div className="card rv2-hero">
           <div className="rv2-row">
@@ -109,13 +112,13 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
             <div className="rv2-per"><span>Period</span><b>{plabel}{vname ? ` · ${vname}` : ''}</b></div>
           </div>
           <div className="rv2-k">Billed · accrual</div>
-          <div className="rv2-big">{t.inv == null ? 'Not entered' : W0(t.inv)}</div>
+          <div className="rv2-big">{W0(t.inv ?? 0)}</div>
           <GChip g={gB} />
           {!ent && <EntSplit k="inv" />}
           <div className="rv2-row end">
             <div className="rv2-acts">
               <button type="button" className="btn" onClick={openEntry}>＋ Monthly entry</button>
-              <span className="rv2-out">Avg {en.length ? W0(Math.round((t.inv ?? 0) / en.length)) : '—'} / month</span>
+              <span className="rv2-out">Avg {W0(en.length ? Math.round((t.inv ?? 0) / en.length) : 0)} / month</span>
             </div>
             <a href="#rv-tables" className="rv2-arrow" aria-label="Go to tables" title="Go to tables">↗</a>
           </div>
@@ -124,12 +127,12 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
           <span className="rv2-chip">CASH RECEIVED <i>✦</i></span>
           <div>
             <div className="rv2-k">Money received in {pshort}</div>
-            <div className="rv2-big sm">{t.cash == null ? 'Not entered' : W0(t.cash)} <GChip g={gC} light /></div>
+            <div className="rv2-big sm">{W0(t.cash ?? 0)} <GChip g={gC} light /></div>
             {!ent && <EntSplit k="cash" light />}
           </div>
           <div className="rv2-tiles">
             <div><span>Collection rate</span><b>{pct(cr)}</b></div>
-            <div><span>Avg cash / month</span><b>{en.length ? W0(Math.round((t.cash ?? 0) / en.length)) : '—'}</b></div>
+            <div><span>Avg cash / month</span><b>{W0(en.length ? Math.round((t.cash ?? 0) / en.length) : 0)}</b></div>
           </div>
         </div>
       </div>
@@ -152,14 +155,14 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
 
         <div className="card">
           <div className="rv2-h"><span className="rv2-ic"><Icon name="revenue" size={16} /></span><h2>Verticals</h2>{!v && topB && Ba.get(topB)!.inv ? <span className="rv2-tag">Top · {bus.find((b) => b.id === topB)!.name}</span> : null}</div>
-          <div className="rv2-big sm2">{t.inv == null ? '—' : W0(t.inv)}</div>
+          <div className="rv2-big sm2">{W0(t.inv ?? 0)}</div>
           {best && pm.length > 1 ? <div className="muted small">Best month {ml(best.m)} · {W0(best.a.inv)}</div> : <div className="muted small">Billed in {pshort}</div>}
           <div className="rv2-bars">
-            {B.map((b) => { const a = Ba.get(b)!, sh = t.inv && a.inv != null ? a.inv / t.inv : 0, top1 = b === topB && !v; return (
+            {B.map((b) => { const a = Ba.get(b)!, sh = t.inv && a.inv != null ? a.inv / t.inv : 0, top1 = b === topB && !v && !!a.inv; return (
               <div key={b}>
                 <div className="t"><span>{bus.find((x) => x.id === b)!.name}</span><b>{W0(a.inv)}</b></div>
                 <div className="tr"><div className={top1 ? 'top' : ''} style={{ width: `${Math.max((a.inv ?? 0) / mxB * 100, a.inv ? 3 : 0)}%` }}>{top1 && <em>{pct(sh)}</em>}</div></div>
-                <div className="s">{pct(sh)} of billing · {pct(rate(a))} collected</div>
+                {a.inv != null && <div className="s">{pct(sh)} of billing · {pct(rate(a))} collected</div>}
               </div>); })}
           </div>
         </div>
@@ -167,8 +170,8 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
         <div className="card">
           <div className="rv2-h"><span className="rv2-ic"><Icon name="statement" size={16} /></span><h2>Key metrics</h2><span className="rv2-tag">{pshort}</span></div>
           <div className="rv2-km">
-            <div><span>Billing growth</span>{gB == null ? <b className="muted">—<small>no data for {pl}</small></b> : <b className={gB >= 0 ? 'pos' : 'neg'}>{gB >= 0 ? '▲ ' : '▼ '}{pct(Math.abs(gB))}<small>vs {W0(pv.inv)} in {pl}</small></b>}</div>
-            <div><span>Cash growth</span>{gC == null ? <b className="muted">—<small>no data for {pl}</small></b> : <b className={gC >= 0 ? 'pos' : 'neg'}>{gC >= 0 ? '▲ ' : '▼ '}{pct(Math.abs(gC))}<small>vs {W0(pv.cash)} in {pl}</small></b>}</div>
+            <div><span>Billing growth</span>{gB == null ? <b className="muted">—</b> : <b className={gB >= 0 ? 'pos' : 'neg'}>{gB >= 0 ? '▲ ' : '▼ '}{pct(Math.abs(gB))}<small>vs {W0(pv.inv)} in {pl}</small></b>}</div>
+            <div><span>Cash growth</span>{gC == null ? <b className="muted">—</b> : <b className={gC >= 0 ? 'pos' : 'neg'}>{gC >= 0 ? '▲ ' : '▼ '}{pct(Math.abs(gC))}<small>vs {W0(pv.cash)} in {pl}</small></b>}</div>
             <div><span>Best billing month</span>{best ? <b>{ml(best.m)}<small>{W0(best.a.inv)}</small></b> : <b>—</b>}</div>
             <div><span>Lowest collection month</span>{lowc ? <b>{ml(lowc.m)}<small>{pct(rate(lowc.a))} collected</small></b> : <b>—</b>}</div>
             <div><span>Top business unit</span>{topB && Ba.get(topB)!.inv ? <b>{bus.find((b) => b.id === topB)!.name}<small>{W0(Ba.get(topB)!.inv)} · {pct((Ba.get(topB)!.inv ?? 0) / (t.inv || 1))}</small></b> : <b>—</b>}</div>
@@ -232,7 +235,7 @@ function Sel({ id, label, value, onChange, opts, on }: { id: string; label: stri
 function Chart({ cats, inv, cash, active, onPick }: { cats: string[]; inv: (number | null)[]; cash: (number | null)[]; active: boolean[]; onPick: (i: number) => void }) {
   const [hov, setHov] = useState<number | null>(null);
   const W = 1200, H = 340, L = 58, R = 10, T = 12, Bm = 28;
-  const mx = nice(Math.max(1, ...inv.map((x) => x ?? 0), ...cash.map((x) => x ?? 0)));
+  const mx = nice(Math.max(100000, ...inv.map((x) => x ?? 0), ...cash.map((x) => x ?? 0)));
   const iw = W - L - R, ih = H - T - Bm, gw = iw / cats.length, bw = Math.min(28, (gw * 0.72) / 2);
   const y = (v: number) => T + ih - (v / mx) * ih;
   const some = active.some((a) => !a);

@@ -463,3 +463,5 @@ th { font-weight: 500; }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.danger:hover { background: #b32f2f; }
 .danger-zone { border: 1.5px solid #F6CFCF !important; }
+.rv2-empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff; border-radius: 18px; padding: 14px 20px; margin-bottom: 16px; color: var(--ink-2); }
+.rv2-empty button { border: 0; background: var(--accent); color: var(--deep); font: 600 13.5px var(--font); padding: 8px 16px; border-radius: 99px; cursor: pointer; }
