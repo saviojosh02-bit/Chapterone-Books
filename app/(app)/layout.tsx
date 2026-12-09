@@ -1,8 +1,7 @@
 import { Suspense } from 'react';
 import { requireUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
-import Sidebar from '@/components/Sidebar';
-import Topbar from '@/components/Topbar';
+import TopNav from '@/components/TopNav';
 import DbMissing from '@/components/DbMissing';
 
 export const dynamic = 'force-dynamic';
@@ -15,11 +14,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <div className="frame">
-        <Suspense><Sidebar awaiting={n} /></Suspense>
-        <main className="main">
-          <Topbar user={user} />
-          {children}
-        </main>
+        <Suspense><TopNav user={user} awaiting={n} /></Suspense>
+        <main className="main">{children}</main>
       </div>
     </div>
   );

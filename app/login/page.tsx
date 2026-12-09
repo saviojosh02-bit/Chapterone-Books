@@ -16,12 +16,11 @@ export default function Login() {
   return (
     <AuthShell>
       <form onSubmit={submit}>
-        <div><div className="eyebrow">Chapterone Books</div><h1 style={{ marginTop: 6 }}>Sign in</h1></div>
+        <div><h1>Welcome back</h1><div className="muted" style={{ marginTop: 4 }}>Sign in with the shared Chapterone Academy login.</div></div>
         {err && <div className="notice err">{err}</div>}
-        <div className="field"><label htmlFor="email">Work email</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
+        <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" required /></div>
         <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <div className="small muted">Use the shared Chapterone Academy login.</div>
       </form>
     </AuthShell>
   );
