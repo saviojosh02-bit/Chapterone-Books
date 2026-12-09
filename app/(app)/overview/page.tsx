@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import MonthPicker from '@/components/MonthPicker';
 import { summary } from '@/lib/metrics';
@@ -60,7 +61,19 @@ export default async function Overview({ searchParams }: { searchParams: SP }) {
           <div className="sub">{s.awaitingBank} bank · {s.awaitingCard} card{s.settlementsOpen ? ` · ${s.settlementsOpen} settlement${s.settlementsOpen > 1 ? 's' : ''} to link` : ''} · {money(s.unmappedAmount, { whole: true })}</div></Link>
       </div>
 
-      <div className="section"><IncomeExpense fy={fy} basis={basis} path="/overview" params={{ month, fy: String(fy), basis }} fyOptions={[cur - 1, cur]} /></div>
+      <div className="section">
+        <Suspense
+          key={`${fy}-${basis}`}
+          fallback={
+            <div className="card" style={{ minHeight: 360 }}>
+              <div className="card-head"><h2>Income and Expense</h2></div>
+              <p className="small muted" role="status">Loading chart…</p>
+            </div>
+          }
+        >
+          <IncomeExpense fy={fy} basis={basis} path="/overview" params={{ month, fy: String(fy), basis }} fyOptions={[cur - 1, cur]} />
+        </Suspense>
+      </div>
 
       <div className="grid g2 section">
         <div className="card">
