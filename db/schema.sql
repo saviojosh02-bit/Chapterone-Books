@@ -412,3 +412,10 @@ CREATE TABLE IF NOT EXISTS fin_option (
   sort serial,
   PRIMARY KEY (kind, name)
 );
+
+-- Free-text important remarks shown at the top of each workspace page.
+CREATE TABLE IF NOT EXISTS fin_note (
+  page text PRIMARY KEY,
+  body text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

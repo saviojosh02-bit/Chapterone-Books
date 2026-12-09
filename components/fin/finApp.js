@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* Banking · Expenses · Payroll — rendered inside a shadow root. Data comes from /api/fin/data, changes go to /api/fin/sync. */
 export function startFin(root, DATA, VIEW, API, OPTS={}){
-const {BANK,PAY,CARD,MAPS}=DATA,LISTS=DATA.LISTS||null;
+const {BANK,PAY,CARD,MAPS}=DATA,LISTS=DATA.LISTS||null,NOTES=DATA.NOTES||{},NOTEQ={},FLAGS={};for(const k in NOTES)if(k.startsWith('f:')&&NOTES[k])FLAGS[k.slice(2)]=NOTES[k];
 
 const BUS=['Chapterone Academy','Connectadot Learning','Artico The School','Clef Music Learning','Pitone'];
 const DEPTS=['HR','Admissions','R & D','Quality & Impact','Review','Sales','Technical','Finance & Statutory Compliance','Academic Delivery Cost'];
@@ -59,11 +59,11 @@ const serM=a=>JSON.stringify(a),serC=c=>JSON.stringify([c.bu,c.dept,c.cat,c.am,c
 let SNAP={m:{},c:{},p:{}};
 function snapshot(){SNAP={m:{},c:{},p:{}};for(const id in ALLOC)SNAP.m[id]=serM(ALLOC[id]);for(const c of CARD)SNAP.c[c.id]=serC(c);for(const p of PAY)SNAP.p[p.id]=serP(p)}
 const dbid=id=>id?BANK[id-1].dbid:null;
-function sync(){const out={maps:[],cards:[],pays:[],opts:NEWOPT.splice(0)};
+function sync(){const out={maps:[],cards:[],pays:[],opts:NEWOPT.splice(0),notes:Object.entries(NOTEQ).map(([page,body])=>({page,body}))};for(const k in NOTEQ)delete NOTEQ[k];
   for(const id of new Set([...Object.keys(SNAP.m),...Object.keys(ALLOC)])){const cur=ALLOC[id]?serM(ALLOC[id]):null;if(cur!==(SNAP.m[id]??null))out.maps.push({bank:dbid(+id),map:ALLOC[id]||null})}
   for(const c of CARD)if(serC(c)!==SNAP.c[c.id])out.cards.push({id:c.id,bu:c.bu,dept:c.dept,cat:c.cat,am:c.am,paid:dbid(c.paid),note:c.note,gst:+c.gst||0,split:c.split||null});
   for(const p of PAY)if(serP(p)!==SNAP.p[p.id]){const o={id:p.id};PF.forEach(k=>o[k]=p[k]??null);o.bank=dbid(p.bank);out.pays.push(o)}
-  if(!out.maps.length&&!out.cards.length&&!out.pays.length&&!out.opts.length)return;snapshot();
+  if(!out.maps.length&&!out.cards.length&&!out.pays.length&&!out.opts.length&&!out.notes.length)return;snapshot();
   API.save(out).then(()=>{},err=>toast('Not saved: '+(err.message||'connection problem')+' — reload and try again'))}
 const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,3000)};
 function sel(id,label,opts,val,on){return `<label class="sel ${on?'on':''}" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
@@ -250,12 +250,12 @@ function mapDrawer(id){
   function draw(){
     let body=`<div class="facts"><div><span>Paid on (cash month)</span><b>${fd(b.d)} ${b.d.slice(0,4)}</b></div><div><span>Amount</span><b>${W2(b.wd)}</b></div><div><span>Type · Ref</span><b>${esc(b.t)} · ${esc(b.ref)}</b></div><div><span>Balance after</span><b>${W(b.bal)}</b></div></div>
     <div class="small" style="background:#F6F8FC;border-radius:12px;padding:10px 12px">${esc(b.p)}</div>
-    <div class="lbl">1 · What is this payment?</div><div class="pick">${CLS.map(([k,n,c,d])=>`<button type="button" data-cls="${k}" class="${a.cls===k?'on':''}"><b><span class="dot" style="background:${c}"></span>${n}</b><small>${d}</small></button>`).join('')}</div>`;
-    if(LN(a.cls)){body+=`<div class="lbl">2 · Where does it belong? Split it if it covers more than one vertical, department or month</div>${lineTable('main',b.wd)}
+    <div class="lbl">What is this payment?</div><div class="pick">${CLS.map(([k,n,c,d])=>`<button type="button" data-cls="${k}" class="${a.cls===k?'on':''}"><b><span class="dot" style="background:${c}"></span>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+    if(LN(a.cls)){body+=`<div class="lbl">Where does it belong? Split it if it covers more than one vertical, department or month</div>${lineTable('main',b.wd)}
       <div class="flow">Cash: <b>${ml(mo(b.d))}</b> → Accrual: <b>${[...new Set(a.lines.map(l=>ml(l.am)))].join(', ')}</b>${a.lines.some(l=>l.am!==mo(b.d))?' · paid in a different month from the one it belongs to':''}</div>${a.cls==='int'?`<div class="lbl">Purpose of this transfer</div><div class="pick">${[['Salary','Paid as salary. Linked to the payroll register later.'],['Labour fund','Labour fund contribution.'],['Owner drawings','Money taken by the owners.'],['Own account transfer','Between your own bank accounts.'],['Tax saving','Tax saving investment or payment (not an expense).']].map(([k,d])=>`<button type="button" data-purpose="${k}" class="${a.purpose===k?'on':''}"><b>${k}</b><small>${d}</small></button>`).join('')}</div>`:''}${a.cls==='int'?'<div class="hint">An internal transfer is non-operating: it is not running cost, but it shows in Expenses (Non-operating) and Banking so you can see how much was moved. Later it can be linked to the payroll register.</div>':''}`}
     if(a.cls==='pay'){const linked=a.pay.map(i=>PAYX[i]),tot=appTot(),diff=r2(b.wd-tot),xamt=extraAmt(),pe=payeeOf(b),q=pq.trim().toLowerCase();
       const cand=payCands(q).slice(0,8);
-      body+=`<div class="lbl">2 · Which payslips does this pay?</div>
+      body+=`<div class="lbl">Which payslips does this pay?</div>
       ${linked.map(p=>{const sp=psplit[p.id]||p.split;return `<div class="match on" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="pill pay">${p.sid}</span><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b> · ${ml(p.m)} payroll<br><span class="small muted">${spTxt(sp)}</span><br><span class="small" style="color:${r2(payBal(p,id)-appOf(p.id))>=1?'#B45309':'#0E7C3A'}">Payslip ${W2(p.net)} · paid before ${W2(payApp(p,id))} · ${r2(payBal(p,id)-appOf(p.id))>=1?'balance still to pay '+W2(payBal(p,id)-appOf(p.id)):'fully paid with this payment'}</span></span><span style="text-align:right"><span class="small muted">this payment</span><br><input class="amt" style="width:120px" inputmode="decimal" data-pamt="${p.id}" value="${a.pamt[p.id]??''}"></span><button type="button" class="btn sm ghost" data-spopen="${p.id}">${spOpen[p.id]?'Done':'Split by department'}</button><button type="button" class="rem" data-unpay="${p.id}" aria-label="Remove payslip">×</button></div>${spOpen[p.id]?spEditor(p.id,sp,p.gross):''}</div>`}).join('')}
       <input class="srch" id="pq" placeholder="Search employee name or staff ID" value="${esc(pq)}">
       <div class="small muted" style="margin-top:6px">${q?'Payslips matching your search:':pe?`Payslips in the payroll register for “${esc(pe)}” (the name on the bank line):`:'Search by employee name'}</div>
@@ -267,9 +267,9 @@ function mapDrawer(id){
         ${a.xk==='adv'?`<div class="hint">An advance to ${esc(linked[0].name)}, recovered from later payslips (enter "Advance recovery" on the payslip in Payroll). It is not an expense when paid.</div>`:''}`:''}
       <div class="hint">Salary cost is booked in the payroll month from the register (accrual) and split by each payslip's department split. This payment counts as cash in ${ml(mo(b.d))}. Each linked payslip is marked paid in Payroll.</div>`}
     if(a.cls==='card'){const G={};CARD.forEach(c=>{(G[c.grp]=G[c.grp]||[]).push(c)});
-      body+=`<div class="lbl">2 · Which card statement does this pay?</div><div class="pick">${Object.entries(G).map(([g,cs])=>{const open=cs.filter(freeCard);return `<button type="button" data-grp="${g}" class="${grpSel===g?'on':''}"><b>${g.replace('YESBANK-','')}</b><small>${cs.length} transactions · ${W(sum(cs,c=>c.dr-c.cr))} · ${(()=>{const t=stmTotal(g),pd=stmPaid(g);return pd===0?'<b style="color:#C2413A">Not paid yet</b>':Math.abs(t-pd)<=TOL?'<b style="color:#14A38B">Paid in full</b>':`<b style="color:#E5A23A">${W(pd)} paid, ${W(t-pd)} due</b>`})()}${open.length<cs.length?` · ${cs.length-open.length} txns already linked to a payment`:''}</small></button>`}).join('')}</div>`;
+      body+=`<div class="lbl">Which card statement does this pay?</div><div class="pick">${Object.entries(G).map(([g,cs])=>{const open=cs.filter(freeCard);return `<button type="button" data-grp="${g}" class="${grpSel===g?'on':''}"><b>${g.replace('YESBANK-','')}</b><small>${cs.length} transactions · ${W(sum(cs,c=>c.dr-c.cr))} · ${(()=>{const t=stmTotal(g),pd=stmPaid(g);return pd===0?'<b style="color:#C2413A">Not paid yet</b>':Math.abs(t-pd)<=TOL?'<b style="color:#14A38B">Paid in full</b>':`<b style="color:#E5A23A">${W(pd)} paid, ${W(t-pd)} due</b>`})()}${open.length<cs.length?` · ${cs.length-open.length} txns already linked to a payment`:''}</small></button>`}).join('')}</div>`;
       if(grpSel){const cs=G[grpSel],sel=sum(a.cards.map(i=>CARDX[i]),c=>c.dr-c.cr),diff=r2(b.wd-sel);
-        body+=`<div class="lbl">3 · Tick what this payment covers and map each transaction</div>
+        body+=`<div class="lbl">Tick what this payment covers and map each transaction</div>
         <div class="tw" style="margin-top:0"><table class="cardrows"><thead><tr><th></th><th>Date</th><th>Merchant</th><th class="num">Amount</th><th style="width:16%">Vertical</th><th style="width:14%">Department</th><th style="width:15%">Category</th><th style="width:12%">Details</th><th style="width:8%">GST in it</th><th style="width:10%">Accrual</th></tr></thead><tbody>
         ${cs.map(c=>{const on=a.cards.includes(c.id),e=cedit[c.id]||c,dis=!freeCard(c);return `<tr class="${on?'':'off'}"><td><input type="checkbox" data-ck="${c.id}" ${on?'checked':''} ${dis?'disabled title="Paid by another bank payment"':''}></td><td class="small">${fd(c.d)}</td><td class="part"><b>${esc(c.p)}</b><small>${c.id}${dis?' · paid '+fd(BANK[c.paid-1].d):''}</small></td><td class="num">${c.cr?'−'+W2(c.cr):W2(c.dr)}</td>
           <td><select data-c="${c.id}" data-k="bu" ${on?'':'disabled'}>${buOpts(e.bu)}</select></td><td><select data-c="${c.id}" data-k="dept" ${on?'':'disabled'}>${deptOpts(e.dept)}</select></td>
@@ -279,7 +279,7 @@ function mapDrawer(id){
         ${(()=>{const tk=a.cards.map(i=>cedit[i]||CARDX[i]),bm={};tk.forEach(c=>{bm[c.am]=(bm[c.am]||0)+(c.dr-c.cr)});const un=tk.filter(c=>!c.dept||!c.cat).length;return a.cards.length?`<div class="flow">Accrual by month: ${Object.entries(bm).sort().map(([m,v])=>`<b>${ml(m)}</b> ${W2(v)}`).join(' · ')} → paid in cash <b>${ml(mo(b.d))}</b>${un?` · <span class="bad-b">${un} ticked transaction${un>1?'s':''} still need a department and category</span>`:' · every ticked transaction is mapped'}</div>`:''})()}
         <div class="hint">Each card purchase is expense in its accrual month. Its cash month is when this bank payment was made (${ml(mo(b.d))}). The same mapping shows in the card view (Banking → account: credit card).</div>`}}
     if(a.cls==='adv'){const emps=Object.values(EMP).sort((x,y)=>x.name.localeCompare(y.name));
-      body+=`<div class="lbl">2 · Advance to which employee?</div><div class="field"><select id="advsid"><option value="">Choose employee…</option>${emps.map(e=>`<option value="${e.sid}"${e.sid===a.sid?' selected':''}>${esc(e.name)} · ${e.sid} · ${esc(e.bu||'')}</option>`).join('')}</select></div>
+      body+=`<div class="lbl">Advance to which employee?</div><div class="field"><select id="advsid"><option value="">Choose employee…</option>${emps.map(e=>`<option value="${e.sid}"${e.sid===a.sid?' selected':''}>${esc(e.name)} · ${e.sid} · ${esc(e.bu||'')}</option>`).join('')}</select></div>
       ${a.sid?`<div class="sumbar"><span>Advances given <b>${W(advGiven(a.sid)+(cur&&cur.cls==='adv'&&cur.sid===a.sid?0:b.wd))}</b></span><span>Recovered in payroll <b>${W(advRec(a.sid))}</b></span><span>Outstanding after this <b>${W(advGiven(a.sid)+(cur&&cur.cls==='adv'&&cur.sid===a.sid?0:b.wd)-advRec(a.sid))}</b></span></div>`:''}
       <div class="hint">An advance is not an expense when paid. It is recovered by entering "Advance recovery" on the employee's later payslips in Payroll; the salary cost still books in each payroll month.</div>`}
     if(a.cls==='int')body+=`<div class="hint" style="margin-top:14px">Left out of expenses and cash flow analysis by department.</div>`;
@@ -424,7 +424,7 @@ function expenses(){
   return V6.shell(`
   ${V6.head('Expenses',`<span class="live6"><i></i>${UPD}</span><span>${scopeL} · ${acc?'accrual — the month the cost belongs to':'cash — the month money left the bank'}</span><span>${period}</span>`,
     `${V6.seg([['accrual','Accrual'],['cash','Cash']],'basis',S.basis)}<div class="filters">${sel('f-m','Month',monthOpts,S.m,!!S.m)}</div>${startBtn().replace('class="btn"','class="b6"')}`)}
-  ${pendStrip()}
+  ${pendStrip()}${remarks('expenses')}
   <div class="tl6">
     ${V6.tile(scopeL,W(tot),ci6>0?V6.delta(sT[ci6],sT[pj6],0):'',`avg ${V6.s2(tot/nM)} a month · GST ${W(sum(cur,l=>l.gst||0))}`)}
     ${V6.tile('Payroll',W(kind('pay')),ci6>0?V6.delta(sP[ci6],sP[pj6],0):'',`${pct(kind('pay')/(op||1))} of operating`)}
@@ -469,7 +469,7 @@ function card(){
   const pages=Math.max(1,Math.ceil(rows.length/20));S.cpage=Math.min(S.cpage||0,pages-1);const pgr=rows.slice().reverse().slice(S.cpage*20,S.cpage*20+20);
   return V6.shell(`
   ${V6.head('Banking',`<span class="live6"><i></i>${CARD.length?`Statements ${ml(CARD.reduce((m,c)=>c.d<m?c.d:m,'9999').slice(0,7))} – ${ml(CARD.reduce((m,c)=>c.d>m?c.d:m,'').slice(0,7))}`:'No card statement imported yet'}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="importcard">＋ Import statement</button>`)}
-  ${pendStrip()}
+  ${pendStrip()}${remarks('card')}
   <div class="tl6">
     ${V6.tile('Net card spend',W(netc),ci6>0?V6.delta(sN[ci6],sN[pi6],0):'',`avg ${V6.s2(netc/nM)} a month`)}
     ${V6.tile('Purchases',W(pur),'',`${nC} charges`)}
@@ -488,7 +488,7 @@ function card(){
   ${(()=>{const pgs=poolGroups();return pgs.length?`<div class="sec6"><div class="sec6h"><h2>Shared pools</h2></div><div class="p6sub" style="margin-top:6px">Bulk spends like Meta top-ups are topped up many times in a month. Tag each charge as Shared pool, then split the month's total here.</div><div class="tw"><table class="tb6"><thead><tr><th>Category</th><th>Month</th><th class="num">Charges</th><th class="num">Pool total</th><th class="num">GST</th><th>Split (₹)</th><th>Status</th></tr></thead><tbody>${pgs.map(g=>`<tr class="click"><td><b>${esc(g.cat)}</b></td><td class="small">${g.am?ml(g.am):'—'}</td><td class="num">${g.cs.length}</td><td class="num">${W2(g.amt)}</td><td class="num small">${sum(g.cs,c=>+c.gst||0)?W2(sum(g.cs,c=>+c.gst||0)):'—'}</td><td class="small">${g.sp?g.sp.map(l=>`${esc(l.bu.split(' ')[0])} · ${esc(l.dept)} ${W2(g.amt*(+l.pct)/100)}`).join('<br>'):'—'}</td><td><button class="b6 ${g.done?'ghost':''}" type="button" data-pool="${esc(g.key)}">${g.done?'Edit split':'Split now'}</button></td></tr>`).join('')}</tbody></table></div></div>`:''})()}
   <div class="sec6" id="tables"><div class="sec6h"><h2>Card transactions</h2><div class="sec6t">${V6.seg([['all','All'],['un','Not mapped'],['unpaid','Not linked'],['done','Done']],'cst',S.cst)}</div></div>
     <div class="tw"><table class="tb6"><thead><tr><th>Merchant</th><th>Vertical</th><th>Department</th><th>Category</th><th>Details</th><th class="num">GST</th><th>Paid from bank</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>
-    ${pgr.map(c=>`<tr class="click" data-card="${c.id}"><td><div class="who6">${V6.av(merch(c))}<div><b>${esc(merch(c))}</b><small>${gName(c.grp)} · ${c.id}</small></div></div></td>
+    ${pgr.map(c=>`<tr class="click" data-card="${c.id}"><td><div class="who6">${flagBtn('card',c.id)}${V6.av(merch(c))}<div><b>${esc(merch(c))}</b><small>${gName(c.grp)} · ${c.id}</small></div></div></td>
       <td class="small">${c.bu?esc(c.bu):'<span class="st6 un">Not mapped</span>'}</td><td>${c.dept?`<span class="st6 ${c.bu===POOL&&!pSplitOk(c)?'wt':'in'}">${c.bu===POOL?(pSplitOk(c)?'Pool · split':'Pool · not split'):esc(c.dept)}</span>`:'<span class="st6 un">Not mapped</span>'}</td><td class="small">${esc(c.cat||'')}</td><td class="small">${esc(c.note||'')}</td><td class="num small">${c.gst?W2(c.gst):'—'}</td>
       <td class="small">${c.paid?`${fd(BANK[c.paid-1].d)} · ${W(BANK[c.paid-1].wd)}`:'<span class="st6 wt">Not linked</span>'}</td><td class="small nowrap">${fd(c.d)} ${c.d.slice(2,4)}</td><td class="num"><b class="${c.cr?'in6':''}">${c.cr?'+'+W2(c.cr):'−'+W2(c.dr)}</b></td></tr>`).join('')||'<tr><td colspan="9" class="muted">No card transactions match.</td></tr>'}
     </tbody></table></div>${V6.pager('cpage',S.cpage,pages)}</div>
@@ -527,6 +527,7 @@ function payroll(){
   ${V6.head('Payroll',`<span class="live6"><i></i>Register as uploaded · ${fyAll.length} payslips</span><span>${hist?'FY 2025-26 · historical register':'FY 2026-27 · linked to bank'}</span><span>${period}</span>`,
     `${V6.seg([['FY26-27','FY 2026-27'],['FY25-26','FY 2025-26']],'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
   ${hist?'<div class="note6">FY 2025-26 is kept as the historical register. Linking to the bank starts from April 2026.</div>':''}
+  ${remarks('payroll')}
   <div class="tl6">
     ${V6.tile('Gross pay',W(gross),cm&&pv?V6.delta(cm.g,pv.g,0):'',`${all.length} payslips · ${new Set(all.map(p=>p.sid)).size} people`)}
     ${V6.tile('Net payable',W(net),cm&&pv?V6.delta(cm.n,pv.n,0):'',`after ${W(ded)} deductions`)}
@@ -540,7 +541,7 @@ function payroll(){
       ${S.ptab==='reg'?`<label class="sel" for="p-st"><span>Status</span><select id="p-st">${[['all','All'],['paid','Linked'],['part','Part paid'],['open','Not linked'],['nc','Not considered']].map(([k,l])=>`<option value="${k}"${S.pst===k?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
       <label class="sel txt" for="p-q"><span>Search</span><input id="p-q" value="${esc(S.pq)}" placeholder="Name or staff ID"></label></div></div>
     ${S.ptab==='reg'?`<div class="tw"><table class="tb6"><thead><tr><th>Employee</th><th>Month</th><th>Allocation</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net payable</th><th>Bank payment</th><th>Status</th></tr></thead><tbody>
-    ${pgr.map(p=>{const b=p.bank?BANK[p.bank-1]:null,[c,l]=stl[payStatus(p)],dd=(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+(p.adv||0);return `<tr class="click" data-p="${p.id}"><td><div class="who6">${V6.av(p.name)}<div><b>${esc(p.name)}</b><small>${p.sid} · ${esc(p.role||p.wt||'')}</small></div></div></td><td class="small nowrap">${ml(p.m)}</td><td class="small">${spTxt(p.split)}</td>
+    ${pgr.map(p=>{const b=p.bank?BANK[p.bank-1]:null,[c,l]=stl[payStatus(p)],dd=(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+(p.adv||0);return `<tr class="click" data-p="${p.id}"><td><div class="who6">${flagBtn('pay',p.id)}${V6.av(p.name)}<div><b>${esc(p.name)}</b><small>${p.sid} · ${esc(p.role||p.wt||'')}</small></div></div></td><td class="small nowrap">${ml(p.m)}</td><td class="small">${spTxt(p.split)}</td>
       <td class="num">${W2(p.gross)}</td><td class="num">${W2(dd)}${p.rel?`<div class="muted small">+${W(p.rel)} released</div>`:''}</td><td class="num"><b>${W2(p.net)}</b></td><td class="small">${b?`${fd(b.d)} · ${W(b.wd)}`:''}${p.rem?`<div class="muted">“${esc(p.rem)}”</div>`:''}</td><td><span class="st6 ${c==='ok'?'in':c==='wait'?'wt':''}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No payslips match.</td></tr>'}
     </tbody></table></div>${V6.pager('ppage',S.ppage,pages)}`
     :`<div class="tw"><table class="tb6"><thead><tr><th>Employee</th><th>Vertical</th><th class="num">Payslips</th><th class="num">Gross</th><th class="num">Retention held</th><th class="num">Advances given</th><th class="num">Recovered</th><th class="num">Outstanding</th></tr></thead><tbody>
@@ -560,16 +561,23 @@ function payroll(){
     foot:`<button class="b6 ghost" type="button" data-exp6="pay">Export</button>${hist?'':`<span class="muted small">${mt} of ${cons.length} linked to bank</span>`}`}));
 }
 
+const remarks=page=>`<div class="sec6" style="margin:0 0 12px"><div class="p6sub" style="margin:0 0 4px"><b>Important remarks</b> · visible to everyone using this page</div><textarea data-rm="${page}" placeholder="Type anything important to remember for this page…" style="width:100%;min-height:52px;border:1px solid #F1E3B0;background:#FFFBEA;border-radius:12px;padding:10px 12px;font:inherit;resize:vertical">${esc(NOTES[page]||'')}</textarea>${flagList(page)}</div>`;
+const flagBtn=(k,id)=>{const on=FLAGS[k+':'+id]!=null;return `<button type="button" data-flag="${k}:${id}" title="${on?'Important — click to edit the note':'Mark important'}" style="border:0;background:none;cursor:pointer;font-size:17px;line-height:1;padding:0 8px 0 0;color:${on?'#E0A800':'#C9CDD6'}">${on?'★':'☆'}</button>`};
+function flagTitle(key){const[k,id]=key.split(':');try{if(k==='bank'){const b=BANK[+id-1];return `${fd(b.d)} · ${V6.payee(b)} · ${W2(b.wd||b.dep||0)}`}if(k==='card'){const c=CARDX[id];return `${fd(c.d)} · ${merch(c)} · ${W2(c.dr||c.cr)}`}const p=PAYX[id];return `Payroll · ${p.name}`}catch(e){return key}}
+const flagList=page=>{const pre={bank:'bank:',card:'card:',payroll:'pay:'}[page],ks=Object.keys(FLAGS).filter(k=>!pre||k.startsWith(pre));return ks.length?`<div style="margin-top:8px;display:grid;gap:6px">${ks.map(k=>`<button type="button" data-flag="${k}" style="text-align:left;border:1px solid #F1E3B0;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit"><span style="color:#E0A800">★</span> <b>${esc(flagTitle(k))}</b><div class="small muted" style="white-space:pre-wrap">${esc(FLAGS[k])}</div></button>`).join('')}</div>`:''};
+function flagDrawer(key){const cur=FLAGS[key],[k,id]=key.split(':');
+  openDrawer('Mark important',esc(flagTitle(key)),()=>{$('dbody').innerHTML=`<div class="lbl">Why is this important?</div><textarea id="f-note" placeholder="e.g. invoice pending, check GST, possible duplicate…">${esc(cur||'')}</textarea><div class="small muted" style="margin-top:8px">Marked items are listed under Important remarks on this page.</div>`;
+    $('dfoot').innerHTML=`${cur!=null?'<button class="btn ghost" type="button" data-fdel>Remove mark</button>':''}<button class="btn ghost" type="button" data-fopen>Open transaction</button><span style="flex:1"></span><button class="btn" type="button" data-fsave>${cur!=null?'Save':'Mark important'}</button>`});
+  $('drawer').onclick=ev=>{const t=ev.target.closest('button');if(!t)return;const d=t.dataset;
+    if('fsave' in d){const v=($('f-note').value||'').trim()||'(no note)';FLAGS[key]=v;NOTES['f:'+key]=v;NOTEQ['f:'+key]=v;closeDrawer();sync();render();toast('Marked important')}
+    else if('fdel' in d){delete FLAGS[key];delete NOTES['f:'+key];NOTEQ['f:'+key]='';closeDrawer();sync();render();toast('Mark removed')}
+    else if('fopen' in d){closeDrawer();if(k==='bank')mapDrawer(+id);else if(k==='card')cardDrawer(id);else payDrawer(id)}}}
 function pendStrip(){
-  const ub=BANK.filter(b=>b.wd&&!ALLOC[b.id]),uc=CARD.filter(c=>!c.dept),pg=poolGroups().filter(g=>!g.done),pgAmt=sum(pg,g=>g.amt);
-  const sids=[...new Set(PAY.map(p=>p.sid))],ao=sids.map(x=>[x,advGiven(x)-advRec(x)]).filter(([,v])=>v>0.5),aoAmt=sum(ao,x=>x[1]);
-  const t=(l,v,sub,bad)=>`<div class="t6"><div class="t6l">${l}</div><div class="t6v"><b style="${bad?'color:#B45309':''}">${v}</b></div><div class="t6s">${sub}</div></div>`;
-  return `<div class="tl6" style="margin-bottom:12px">
-    ${t('Bank not mapped',W(sum(ub,b=>b.wd)),`${ub.length} withdrawals to map`,ub.length)}
-    ${t('Card not mapped',W(sum(uc,c=>c.dr-c.cr)),`${uc.length} card transactions`,uc.length)}
-    ${t('Shared pool not split',W(pgAmt),pg.length?`${pg.length} pool${pg.length>1?'s':''} · <button class="b6 ghost" type="button" data-pool="${esc(pg[0].key)}" style="padding:1px 8px">Split now</button>`:'all pools split',pg.length)}
-    ${t('Salary advances open',W(aoAmt),ao.length?`${ao.length} employee${ao.length>1?'s':''} · recovered from a later payslip`:'none outstanding',ao.length)}
-  </div>`}
+  const pg=poolGroups().filter(g=>!g.done),pgAmt=sum(pg,g=>g.amt);
+  const t=(l,v,sub)=>`<div class="t6"><div class="t6l">${l}</div><div class="t6v"><b style="color:#B45309">${v}</b></div><div class="t6s">${sub}</div></div>`;
+  const tiles=[];
+  if(pg.length)tiles.push(t('Shared pool not split',W(pgAmt),`${pg.length} pool${pg.length>1?'s':''} · <button class="b6 ghost" type="button" data-pool="${esc(pg[0].key)}" style="padding:1px 8px">Split now</button>`));
+  return tiles.length?`<div class="tl6" style="margin-bottom:12px">${tiles.join('')}</div>`:''}
 function poolDrawer(key){
   const g=poolGroups().find(x=>x.key===key);if(!g)return;
   let rows=g.sp?g.sp.map(l=>({bu:l.bu,dept:l.dept,amt:r2(g.amt*(+l.pct)/100)})):[{bu:BUS[0],dept:'',amt:g.amt}];
@@ -693,7 +701,7 @@ function bankingPro(){
   const accts=sel('f-acct','Account',[['bank','Federal Bank ··6093'],['card','YES Bank credit card']],S.acct,1)+sel('f-fy','Fiscal year',fyOpts,S.bfy,1)+sel('f-m','Month',[['','All months'],...bMonths.map(m=>[m,ml(m)])],S.m,!!S.m);
   return V6.shell(`
   ${V6.head('Banking',`<span class="live6"><i></i>${UPD}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="import">＋ Import statement</button>`)}
-  ${pendStrip()}
+  ${pendStrip()}${remarks('bank')}
   <div class="tl6 three">
     ${V6.tile('Deposits',W(dep),cM&&pM?V6.delta(cM.dep,pM.dep,1):'',`${drs.length} credits`)}
     ${V6.tile('Withdrawals',W(wd),cM&&pM?V6.delta(cM.wd,pM.wd,0):'',`${wdr.length} debits`)}
@@ -706,7 +714,7 @@ function bankingPro(){
       <label class="sel" for="f-st"><span>Status</span><select id="f-st">${stOpts.map(([k,l])=>`<option value="${k}"${S.st===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="sel txt" for="f-q"><span>Search</span><input id="f-q" value="${esc(S.q)}" placeholder="Name, amount, ref…"></label></div></div>
     <div class="tw"><table class="tb6"><thead><tr><th>Payee / source</th><th>Mode</th><th>Status</th><th>Mapping</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>
-    ${pg.map(b=>{const a=ALLOC[b.id];return `<tr class="click" data-id="${b.id}"><td><div class="who6">${V6.av(V6.payee(b))}<div><b>${esc(V6.payee(b))}</b><small>${esc(b.ref)} · ${esc((b.p||'').slice(0,46))}</small></div></div></td><td><span class="md6">${esc(b.t.trim())}</span></td>
+    ${pg.map(b=>{const a=ALLOC[b.id];return `<tr class="click" data-id="${b.id}"><td><div class="who6">${flagBtn('bank',b.id)}${V6.av(V6.payee(b))}<div><b>${esc(V6.payee(b))}</b><small>${esc(b.ref)} · ${esc((b.p||'').slice(0,46))}</small></div></div></td><td><span class="md6">${esc(b.t.trim())}</span></td>
       <td>${b.dep?'<span class="st6 in">Deposit</span>':a?`<span class="st6" style="background:${CL[a.cls].c}1A;color:${CL[a.cls].c}">${CL[a.cls].n}</span>`:`<span class="st6 un">Unmapped</span>${isCardPay(b)?' <span class="st6 cd">card bill?</span>':''}`}</td>
       <td class="small">${descr(b,a)}${a?`<div class="muted">${accLabel(a)}</div>${allocTag(b,a)}`:''}</td><td class="small nowrap">${fd(b.d)} ${b.d.slice(2,4)}</td><td class="num"><b class="${b.dep?'in6':''}">${b.dep?'+'+W2(b.dep):'−'+W2(b.wd)}</b></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No transactions match these filters.</td></tr>'}
     </tbody></table></div>
@@ -775,9 +783,9 @@ function reconDrawer(focus){let L=SL.map(x=>({...x}));
 // ================= wiring =================
 function importDrawer(kind){let k=kind==='card'?'card':'bank',fname='';
   const KINDS=[['bank','Federal Bank statement','Current account ··6093 · Excel from Federal Bank'],['card','Credit card statement','YES Bank RazorpayX · monthly Excel'],['payroll','Payroll register','The F2 workbook with the PAYROLL REGISTER sheet · payslips come in unpaid'],['cardraw','Credit card transactions','The F2 workbook · loads the card transactions April–October, all unmapped'],['cardmap','Credit card with my mapping','The F2 workbook · also fills in the mapping and bank payments typed in the sheet']];
-  const draw=()=>{$('dbody').innerHTML=`<div class="lbl" style="margin-top:0">1 · Which statement are you uploading?</div>
+  const draw=()=>{$('dbody').innerHTML=`<div class="lbl" style="margin-top:0">Which statement are you uploading?</div>
   <div class="pick">${KINDS.map(([v,l,d])=>`<button type="button" data-kind="${v}" class="${k===v?'on':''}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
-  <div class="lbl">2 · Choose the file</div>
+  <div class="lbl">Choose the file</div>
   <label class="drop" style="display:flex;align-items:center;gap:14px;justify-content:center;cursor:pointer;padding:18px"><span class="btn sm ghost" style="pointer-events:none">Choose file</span><span id="fname" class="${fname?'':'muted'}">${fname?esc(fname):'No file chosen'}</span><input type="file" id="impf" accept=".xlsx,.xls" hidden></label>
   ${k==='card'?`<div class="field" style="margin-top:12px"><label for="impgrp">Statement name (optional)</label><input id="impgrp" placeholder="e.g. YESBANK-NOV2026 — blank uses the latest month in the file"></div>`:''}
   ${k==='payroll'?'<div class="small muted" style="margin-top:10px">Brings in every payslip as unpaid, so you link each one to a bank payment yourself. Payslips already here keep your edits.</div>':''}
@@ -793,7 +801,7 @@ function importDrawer(kind){let k=kind==='card'?'card':'bank',fname='';
 function render(){_pm=null;const v=S.v;
   $('main').innerHTML=v==='banking'?(S.acct==='card'?card():bankingPro()):v==='payroll'?payroll():expenses();sync()}
 $('main').addEventListener('click',e=>{const t=e.target.closest('[data-id],[data-card],[data-p],button');if(!t)return;const d=t.dataset;
-  if(d.id)return mapDrawer(+d.id);if(d.card)return cardDrawer(d.card);if(d.pool)return poolDrawer(d.pool);if(d.p)return payDrawer(d.p);
+  if(d.flag)return flagDrawer(d.flag);if(d.id)return mapDrawer(+d.id);if(d.card)return cardDrawer(d.card);if(d.pool)return poolDrawer(d.pool);if(d.p)return payDrawer(d.p);
   if(d.dir){S.dir=d.dir;S.page=0;if(e.target.closest('[data-unm]'))S.st='un'}else if(d.st){S.st=d.st;S.page=0}else if(d.pg)S.page+=+d.pg;else if(d.basis)S.basis=d.basis;else if(d.scope)S.scope=d.scope;else if(d.cst){S.cst=d.cst;S.cpage=0}else if(d.cpg)S.cpage=(S.cpage||0)+ +d.cpg;
   else if(d.tab){const[k,x]=d.tab.split(':');S[k]=x}else if(d.pst)S.pst=d.pst;
   else if(d.bside)S.bside=d.bside;else if(d.eside)S.eside=d.eside;else if(d.palloc)S.palloc=d.palloc;else if(d.pfy){S.pfy=d.pfy;S.pm='';S.ppage=0}else if(d.pg6){const[k,x]=d.pg6.split(':');S[k]=(S[k]||0)+ +x}else if(d.exp6)return exportCsv(d.exp6);
@@ -801,6 +809,7 @@ $('main').addEventListener('click',e=>{const t=e.target.closest('[data-id],[data
   else if(d.act==='start'){const n=nextUnmapped(0);if(n)mapDrawer(n.id);return}
   else if(d.act==='recon')return reconDrawer();else if(d.act==='import')return importDrawer('bank');else if(d.act==='importcard')return importDrawer('card');else return;render()});
 $('main').addEventListener('change',e=>{const t=e.target;if(t.id==='f-acct'){S.acct=t.value;S.m='';S.page=0;render();scrollTo(0,0);return}if(t.id==='f-m')S.m=t.value;else if(t.id==='f-fy'){S.bfy=t.value;S.m=''}else if(t.id==='f-st')S.st=t.value;else if(t.id==='p-fy'){S.pfy=t.value;S.pm=''}else if(t.id==='p-m')S.pm=t.value;else if(t.id==='p-bu')S.pbu=t.value;else if(t.id==='p-st'){S.pst=t.value;S.ppage=0}else return;S.page=0;render()});
+$('main').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rm){NOTES[t.dataset.rm]=t.value;NOTEQ[t.dataset.rm]=t.value;sync();toast('Remarks saved')}});
 let qt;$('main').addEventListener('input',e=>{const t=e.target;if(t.id!=='f-q'&&t.id!=='p-q')return;clearTimeout(qt);qt=setTimeout(()=>{if(t.id==='f-q')S.q=t.value;else S.pq=t.value;S.page=0;render();const n=$(t.id);n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)});
 function exportCsv(kind){let head,rowsX;const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   if(kind==='bank'){head=['Date','Particulars','Type','Ref','Withdrawal','Deposit','Balance','Mapped as'];rowsX=BANK.map(b=>[b.d,b.p,b.t,b.ref,b.wd||'',b.dep||'',b.bal,ALLOC[b.id]?CL[ALLOC[b.id].cls].n:(b.wd?'Unmapped':'Deposit')])}

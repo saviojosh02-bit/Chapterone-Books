@@ -10,7 +10,7 @@ const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int']);
 /** Saves what changed in the workspace: withdrawal mappings, card transaction mappings, payslip edits. */
 export const POST = handler(async (req) => {
   const user = await apiUser(req);
-  const body = (await req.json()) as { maps?: MapIn[]; cards?: CardIn[]; pays?: PayIn[]; opts?: { kind: string; name: string }[] };
+  const body = (await req.json()) as { maps?: MapIn[]; cards?: CardIn[]; pays?: PayIn[]; opts?: { kind: string; name: string }[]; notes?: { page: string; body: string }[] };
   const maps = body.maps ?? [], cards = body.cards ?? [], pays = body.pays ?? [];
   if (maps.length + cards.length + pays.length > 3000) throw new HttpError(400, 'Too many changes at once');
   for (const m of maps) {
@@ -22,6 +22,11 @@ export const POST = handler(async (req) => {
       if (!m.map) await tx`DELETE FROM fin_bank_map WHERE bank_id = ${m.bank}`;
       else await tx`INSERT INTO fin_bank_map (bank_id, data, updated_by, updated_at) VALUES (${m.bank}, ${tx.json(m.map as never)}, ${user.id}, now())
         ON CONFLICT (bank_id) DO UPDATE SET data = EXCLUDED.data, updated_by = EXCLUDED.updated_by, updated_at = now()`;
+    }
+    for (const n of (body.notes ?? []).slice(0, 100)) {
+      if (!/^(bank|card|expenses|payroll|f:(bank|card|pay):[\w-]+)$/.test(n.page)) continue;
+      if (n.page.startsWith('f:') && !String(n.body ?? '').trim()) { await tx`DELETE FROM fin_note WHERE page = ${n.page}`; continue; }
+      await tx`INSERT INTO fin_note (page, body, updated_at) VALUES (${n.page}, ${String(n.body ?? '').slice(0, 4000)}, now()) ON CONFLICT (page) DO UPDATE SET body = EXCLUDED.body, updated_at = now()`;
     }
     for (const o of (body.opts ?? []).slice(0, 50)) {
       const nm = String(o.name ?? '').trim().slice(0, 80);
