@@ -406,7 +406,7 @@ function card(){
   const accts=sel('f-acct','Account',[['bank','Federal Bank ··6093'],['card','YES Bank credit card']],S.acct,1)+sel('f-m','Month',monthOpts,S.m,!!S.m);
   const pages=Math.max(1,Math.ceil(rows.length/20));S.cpage=Math.min(S.cpage||0,pages-1);const pgr=rows.slice().reverse().slice(S.cpage*20,S.cpage*20+20);
   return V6.shell(`
-  ${V6.head('Banking',`<span class="live6"><i></i>${CARD.length?`Statements ${ml(CARD[0].d.slice(0,7))} – ${ml(CARD[CARD.length-1].d.slice(0,7))}`:'No card statement imported yet'}</span><span>YES Bank RazorpayX credit card</span><span>${period}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="importcard">＋ Import statement</button>`)}
+  ${V6.head('Banking',`<span class="live6"><i></i>${CARD.length?`Statements ${ml(CARD.reduce((m,c)=>c.d<m?c.d:m,'9999').slice(0,7))} – ${ml(CARD.reduce((m,c)=>c.d>m?c.d:m,'').slice(0,7))}`:'No card statement imported yet'}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="importcard">＋ Import statement</button>`)}
   <div class="tl6">
     ${V6.tile('Net card spend',W(netc),ci6>0?V6.delta(sN[ci6],sN[pi6],0):'',`avg ${V6.s2(netc/nM)} a month`)}
     ${V6.tile('Purchases',W(pur),'',`${nC} charges`)}
@@ -416,16 +416,27 @@ function card(){
   <div class="sec6"><div class="sec6h"><h2>Card spend</h2></div>
     <div class="sec6r">${V6.legend([{n:'Net card spend',c:'#2B4BB8',v:W(netc)},{n:'Paid from Federal Bank',c:'#B8BEC9',v:W(sum(sB,x=>x))}])}<span class="tag6">${PERIOD}</span></div>
     ${V6.chart(MONTHS.map(mm),{n:'Net card spend',c:'#2B4BB8',v:sN},{n:'Paid from bank',c:'#B8BEC9',v:sB},cnt)}</div>
+  <div class="sec6"><div class="sec6h"><h2>Statements</h2><div class="sec6t"><button class="b6" type="button" data-act="recon">⇄ Reconcile statements with bank</button></div></div>
+    <div class="p6sub" style="margin-top:6px">Card bills are paid in bulk from Federal Bank. Reconcile links each statement total to the bank payment(s) that settled it — auto-match, split one payment across statements, or pay one statement in parts. To map a card transaction to a department, click it in the list below.</div>
+    <div class="tw"><table class="tb6"><thead><tr><th>Statement</th><th class="num">Txns</th><th class="num">Card total</th><th class="num">Paid from bank</th><th class="num">Balance</th><th>Bank payment</th><th>Status</th></tr></thead><tbody>
+    ${gs.map(g=>{const pd=SL.some(x=>x.grp===g.grp)?stmPaid(g.grp):g.paidAmt,bl=r2(g.net-pd),st=Math.abs(bl)<=TOL&&pd?['in','Paid']:pd?['wt','Part paid']:['un','Open'],pays=SL.filter(x=>x.grp===g.grp).map(x=>`${fd(BANK[x.bank-1].d)} · ${W(x.amt)}`).concat(SL.some(x=>x.grp===g.grp)?[]:g.pays.map(i=>fd(BANK[i-1].d)));
+      return `<tr><td><b>${gName(g.grp)}</b></td><td class="num">${g.cs.length}</td><td class="num">${W2(g.net)}</td><td class="num">${pd?W2(pd):'—'}</td><td class="num">${Math.abs(bl)<=TOL?'—':W2(bl)}</td><td class="small">${pays.join('<br>')||'—'}</td><td><span class="st6 ${st[0]}">${st[1]}</span></td></tr>`}).join('')}
+    </tbody></table></div></div>
   <div class="sec6" id="tables"><div class="sec6h"><h2>Card transactions</h2><div class="sec6t">${V6.seg([['all','All'],['un','Not mapped'],['unpaid','Not linked'],['done','Done']],'cst',S.cst)}</div></div>
     <div class="tw"><table class="tb6"><thead><tr><th>Merchant</th><th>Statement</th><th>Department</th><th>Category</th><th>Paid from bank</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>
     ${pgr.map(c=>`<tr class="click" data-card="${c.id}"><td><div class="who6">${V6.av(merch(c))}<div><b>${esc(merch(c))}</b><small>${c.id} · ${esc((c.p||'').slice(0,40))}</small></div></div></td><td class="small">${gName(c.grp)}</td>
       <td>${c.dept?`<span class="st6 in">${esc(c.dept)}</span>`:'<span class="st6 un">Not mapped</span>'}</td><td class="small">${esc(c.cat)}${c.bu?`<div class="muted">${esc(c.bu)}</div>`:''}</td>
       <td class="small">${c.paid?`${fd(BANK[c.paid-1].d)} · ${W(BANK[c.paid-1].wd)}`:'<span class="st6 wt">Not linked</span>'}</td><td class="small nowrap">${fd(c.d)} ${c.d.slice(2,4)}</td><td class="num"><b class="${c.cr?'in6':''}">${c.cr?'+'+W2(c.cr):'−'+W2(c.dr)}</b></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No card transactions match.</td></tr>'}
     </tbody></table></div>${V6.pager('cpage',S.cpage,pages)}</div>`,
-  V6.side({title:'Statements',big:W(outst),sub:`Not yet paid from Federal Bank · ${gs.filter(g=>Math.abs(g.paidAmt-g.net)<=TOL).length} of ${gs.length} statements fully paid`,
-    spark:V6.spark(sN,'#2B4BB8',sum(sN,x=>x)/(sN.filter(x=>x).length||1)),sparkLbl:`<span>${ml(MONTHS[0])}</span><span>${ml(MONTHS[MONTHS.length-1])}</span>`,
-    listTitle:'Statement totals',list:V6.list(gs.map(g=>[gName(g.grp),g.net]),sum(gs,g=>g.net),gs.map(stl6))+'<div class="p6k"><span><i style="background:#2B4BB8"></i>Paid</span><span><i style="background:#F59E0B"></i>Part paid</span><span><i style="background:#E05AA0"></i>Open</span></div>',
-    foot:`<button class="b6 ghost" type="button" data-exp6="card">Export</button><button class="b6" type="button" data-act="recon">⇄ Reconcile with bank</button>`}));
+  `<aside class="p6"><div class="p6in"><div class="p6h"><h2>Key metrics</h2><div class="p6sub" style="margin-top:4px">${period}</div></div>
+    <div class="km6">${[['#13296F','Mapped to a department',`${mapped} / ${base.length}`,pct(mapped/(base.length||1))],['#DC2626','Not linked to a bank payment',W(netc-paidV),''],
+      ['#F59E0B','Largest charge',big?W(big.dr):'—',big?esc((big.p||'').slice(0,24))+' · '+fd(big.d):''],['#2B4BB8','Average charge',W(pur/(nC||1)),''],
+      ['#00B5E2','Refund rate',pct(ref/(pur||1)),W(ref)],['#8E4FB8','Statements fully paid',`${gs.filter(g=>Math.abs(g.net-(SL.some(x=>x.grp===g.grp)?stmPaid(g.grp):g.paidAmt))<=TOL).length} / ${gs.length}`,'']]
+      .map(([c,l,v,x])=>`<div><span><i style="background:${c}"></i>${l}</span><b>${v}${x?`<small>${x}</small>`:''}</b></div>`).join('')}</div>
+    <div class="p6lh"><h3>Top merchants</h3><div class="p6sub">Share of purchases</div></div>${V6.list(mers.slice(0,7),pur)}
+    <div class="p6lh"><h3>Departments</h3><div class="p6sub">Share of net card spend</div></div>${depts.length?V6.list(depts.slice(0,7),netc):'<div class="muted small" style="padding:10px 0">Click a card transaction to map it to a department.</div>'}
+    <div class="p6f"><button class="b6 ghost" type="button" data-exp6="card">Export</button><button class="b6" type="button" data-act="recon">⇄ Reconcile</button></div></div></aside>`);
+
 }
 
 // ================= PAYROLL =================
@@ -458,8 +469,7 @@ function payroll(){
   </div>
   <div class="sec6"><div class="sec6h"><h2>Payroll by month</h2></div>
     <div class="sec6r">${V6.legend([{n:'Gross pay',c:'#2B4BB8',v:W(gross)},{n:'Net payable',c:'#B8BEC9',v:W(net)}])}<span class="tag6">${S.pfy.replace('FY','FY ')}</span></div>
-    ${V6.chart(months.map(mm),{n:'Gross pay',c:'#2B4BB8',v:mser.map(x=>x.g)},{n:'Net payable',c:'#B8BEC9',v:mser.map(x=>x.n)},mser.map(x=>x.h))}
-    <div class="muted small">Grey bars at the bottom = headcount each month.</div></div>
+    ${V6.chart(months.map(mm),{n:'Gross pay',c:'#2B4BB8',v:mser.map(x=>x.g)},{n:'Net payable',c:'#B8BEC9',v:mser.map(x=>x.n)},mser.map(x=>x.h))}</div>
   <div class="sec6" id="tables"><div class="sec6h"><h2>${S.ptab==='reg'?'Payslips':'Employees'}</h2><div class="sec6t">${tabs('ptab',[['reg','Register'],['emp','Employees · advances']])}
       ${S.ptab==='reg'?`<label class="sel" for="p-st"><span>Status</span><select id="p-st">${[['all','All'],['paid','Linked'],['open','Not linked'],['nc','Not considered']].map(([k,l])=>`<option value="${k}"${S.pst===k?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
       <label class="sel txt" for="p-q"><span>Search</span><input id="p-q" value="${esc(S.pq)}" placeholder="Name or staff ID"></label></div></div>
@@ -569,7 +579,7 @@ function bankingPro(){
   const avgW=M.length?sum(M,x=>x.wd)/M.length:0,cnt=bMonths.map(m=>fyAll.filter(b=>mo(b.d)===m).length);
   const accts=sel('f-acct','Account',[['bank','Federal Bank ··6093'],['card','YES Bank credit card']],S.acct,1)+sel('f-fy','Fiscal year',fyOpts,S.bfy,1)+sel('f-m','Month',[['','All months'],...bMonths.map(m=>[m,ml(m)])],S.m,!!S.m);
   return V6.shell(`
-  ${V6.head('Banking',`<span class="live6"><i></i>${UPD}</span><span>Federal Bank current account ··6093</span><span>${period}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="import">＋ Import statement</button>`)}
+  ${V6.head('Banking',`<span class="live6"><i></i>${UPD}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="import">＋ Import statement</button>`)}
   <div class="tl6 three">
     ${V6.tile('Deposits',W(dep),cM&&pM?V6.delta(cM.dep,pM.dep,1):'',`${drs.length} credits`)}
     ${V6.tile('Withdrawals',W(wd),cM&&pM?V6.delta(cM.wd,pM.wd,0):'',`${wdr.length} debits`)}
@@ -577,8 +587,7 @@ function bankingPro(){
   </div>
   <div class="sec6"><div class="sec6h"><h2>Cash flow</h2></div>
     <div class="sec6r">${V6.legend([{n:'Deposits',c:'#2B4BB8',v:W(dep),d:cM&&pM?V6.delta(cM.dep,pM.dep,1):''},{n:'Withdrawals',c:'#B8BEC9',v:W(wd),d:cM&&pM?V6.delta(cM.wd,pM.wd,0):''}])}<span class="tag6">${fyLabel(S.bfy)}</span></div>
-    ${V6.chart(bMonths.map(mm),{n:'Deposits',c:'#2B4BB8',v:M.map(x=>x.dep)},{n:'Withdrawals',c:'#B8BEC9',v:M.map(x=>x.wd)},cnt)}
-    <div class="muted small" style="margin-top:2px">Grey bars at the bottom = number of transactions each month.</div></div>
+    ${V6.chart(bMonths.map(mm),{n:'Deposits',c:'#2B4BB8',v:M.map(x=>x.dep)},{n:'Withdrawals',c:'#B8BEC9',v:M.map(x=>x.wd)},cnt)}</div>
   <div class="sec6" id="tables"><div class="sec6h"><h2>Transactions</h2><div class="sec6t"><div class="sg6">${[['all','All'],['dep','Deposits'],['wd','Withdrawals']].map(([k,l])=>`<button type="button" data-dir="${k}" class="${S.dir===k?'on':''}">${l}${k==='wd'&&nUn?`<span class="bd6" data-unm="1" title="${nUn} withdrawals not mapped yet — click to show them">${nUn}</span>`:''}</button>`).join('')}</div>
       <label class="sel" for="f-st"><span>Status</span><select id="f-st">${stOpts.map(([k,l])=>`<option value="${k}"${S.st===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="sel txt" for="f-q"><span>Search</span><input id="f-q" value="${esc(S.q)}" placeholder="Name, amount, ref…"></label></div></div>
