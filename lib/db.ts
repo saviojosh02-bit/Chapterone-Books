@@ -12,10 +12,16 @@ import { dbConfig } from './dbUrl.mjs';
 function make() {
   const cfg = dbConfig(true) as { url: string; ssl: false | 'require' } | null;
   if (!cfg) throw new Error('DATABASE_URL is not set');
-  return postgres(cfg.url, {
+  const url = new URL(cfg.url);
+  const supabasePooler = url.hostname.endsWith('.pooler.supabase.com');
+  // Supavisor transaction mode can drop replies when Postgres.js pipelines queries.
+  // Session mode uses the same credentials and supports concurrent queries.
+  if (supabasePooler && url.port === '6543') url.port = '5432';
+
+  return postgres(url.toString(), {
     ssl: cfg.ssl,
-    max: process.env.VERCEL ? 6 : 10,
-    idle_timeout: 20,
+    max: supabasePooler ? 2 : process.env.VERCEL ? 6 : 10,
+    idle_timeout: supabasePooler ? 5 : 20,
     prepare: false, // compatible with pooled (pgbouncer) connections
     onnotice: () => {},
     types: {
