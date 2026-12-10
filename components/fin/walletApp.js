@@ -107,7 +107,7 @@ function drFull(){const s=ST[cur];
  <table><thead><tr><th style="width:30%">Vertical</th><th style="width:30%">Department</th><th class="num">Amount incl. GST (₹)</th><th style="width:30px"></th></tr></thead><tbody>${s.rows.map((r,i)=>`<tr><td><select data-bu="${i}" class="${r.bu?'':'empty'}">${opts(BU,r.bu,'Select vertical')}</select></td><td><select data-dept="${i}" class="${r.dept?'':'empty'}">${opts(DEPT,r.dept,'Select department')}</select></td><td class="num"><input class="amt" data-amt="${i}" inputmode="decimal" value="${r.amt||''}" placeholder="0"></td><td><button class="x" data-del="${i}" title="Delete this split">×</button></td></tr>`).join('')}</tbody><tfoot id="foot"></tfoot></table>
  <div class="gbox"><div><b>GST included in this total</b> <span class="small" id="gnote"></span></div><div class="gl"><span>₹</span><input class="amt" id="gstin" inputmode="decimal"></div><div class="small">Spend excl. GST: <b id="basev"></b></div></div>
  <div class="row"><button class="btn g" data-act="addrow">＋ Add split</button></div>
- <div class="row"><span id="status"></span><button class="btn" data-act="save" id="save">Save month</button>${s.saved?'<button class="btn g" data-act="remove" style="color:#B42318">Clear this month</button>':''}<span class="small" id="saved"></span></div>
+ <div class="row"><button class="btn" data-act="save" id="save">Save month</button>${s.saved?'<button class="btn g" data-act="remove" style="color:#B42318">Clear this month</button>':''}<span class="small" id="saved"></span></div>
  <div class="small">Meta report total with GST for the month: <b id="acct"></b></div>`;
  drUpd()}
 function drUpd(){const s=ST[cur],T=mTot(cur),ex=expTot(cur),spend=+s.spend||0;
@@ -116,9 +116,8 @@ function drUpd(){const s=ST[cur],T=mTot(cur),ex=expTot(cur),spend=+s.spend||0;
  $('gnote').textContent=hasG(s)?'(entered from the invoice)':'(estimated at '+s.rate+'% of the base; edit if the invoice differs)';
  $('basev').textContent=f(T.b);$('acct').textContent=f(ex)+' ('+f(spend)+' + GST '+f(r2(ex-spend))+')';
  const d=r2(ex-T.t),m=miss(cur);
- let msg=!spend?'<span class="warn">Enter Meta\'s spend for the month</span>':Math.abs(d)<0.05?'<span class="ok">✓ Matches the Meta report</span>':`<span class="bad">${f(Math.abs(d))} ${d>0?'not yet split':'over the Meta report'}</span>`;
- if(m)msg+=` <span class="warn">· ${m} row${m>1?'s need':' needs'} a vertical and department</span>`;
- $('status').innerHTML=msg;$('save').disabled=!spend||!!m||Math.abs(d)>=0.05;$('saved').textContent=s.saved&&!dirty?'Saved':'Not saved';
+ const why=!spend?"Enter Meta's spend for the month":m?'Pick a vertical and department for every row':Math.abs(d)>=0.05?(f(Math.abs(d))+(d>0?' not yet split':' over the Meta report')):'';
+ $('save').disabled=!!why;$('save').title=why;$('saved').textContent=s.saved&&!dirty?'Saved':'Not saved';
  if(V==='dash')main()}
 async function saveMonth(){const s=ST[cur],btn=$('save');btn.disabled=true;
  try{await API.meta({m:MONTHS[cur],rate:s.rate,spend:+s.spend||0,gst:hasG(s)?+s.gst:null,rows:s.rows.map(r=>({bu:r.bu,dept:r.dept,amt:+r.amt||0}))});
