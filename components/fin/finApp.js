@@ -111,7 +111,10 @@ const payApp=(p,except)=>{if(except===undefined)return r2(payMap()[p.id]||0);ret
 const payBal=(p,except)=>r2((p.net||0)-payApp(p,except));
 const payPaid=p=>Math.min(p.net||0,payApp(p));
 // every expense line, with an accrual month and (if paid) a cash month
-function lines(){const out=[];
+// GST inside a payment is booked once, to Chapterone Academy · Finance & Statutory Compliance · GST; the rest stays with its own vertical, department and category (the total is unchanged). sb/sd/sc remember where the GST came from, for the GST report.
+const GST_BU='Chapterone Academy',GST_DEPT='Finance & Statutory Compliance',GST_CAT='GST';
+function lines(){const out=[];for(const l of rawLines()){const g=r2(+l.gst||0),a=+l.amt||0;if(g>0&&a>=g){out.push({...l,amt:r2(a-g),gst:0,sgst:g});out.push({...l,bu:GST_BU,dept:GST_DEPT,cat:GST_CAT,amt:g,gst:0,g:1,sb:l.bu,sd:l.dept,sc:l.cat})}else out.push({...l,gst:0,sgst:0})}return out}
+function rawLines(){const out=[];
   for(const [id,a] of Object.entries(ALLOC)){const b=BANK[id-1],cm=mo(b.d);
     if(LN(a.cls))for(const l of a.lines){if(isMeta(l))continue;const bs={k:a.cls==='op'?'op':'non',cat:l.cat,am:l.am,cm,note:l.note||'',int:a.cls==='int',v:(l.note&&l.note.trim())||vendB(b)},amt=+l.amt||0,gs=+l.gst||0;if(l.bu===POOL){if(pSplitOk(l)){for(const x of l.split)out.push({...bs,bu:x.bu,dept:x.dept,amt:amt*(+x.pct)/100,gst:gs*(+x.pct)/100})}else out.push({...bs,bu:'Unassigned',dept:'Pool not split',amt,gst:gs})}else out.push({...bs,bu:l.bu,dept:l.dept,amt,gst:gs})}
     if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:p.net,t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
@@ -422,12 +425,14 @@ function expenses(){
   const op=kind('op')+kind('pay')+kind('cardp'),period=S.m?ml(S.m):PERIOD,bl=acc?'Accrual':'Cash';
   const scopeL={op:'Operating expense',non:'Non-operating expense',all:'All expenses'}[S.scope];
   const mx=sT.map((v,i)=>[MONTHS[i],v]).filter(x=>x[1]&&x[0]<LASTM),hi=mx.slice().sort((a,b)=>b[1]-a[1])[0],lo=mx.slice().sort((a,b)=>a[1]-b[1])[0];
-  let th,tr;
-  if(S.etab==='month'){th=['Month','Accrual','Cash','Accrual − cash','Payroll (accrual)','Card purchases','GST (incl.)'];tr=MONTHS.map((m,i)=>[ml(m),W(sA[i]),W(sC[i]),`<span class="${sA[i]-sC[i]>0?'neg':''}">${W(sA[i]-sC[i])}</span>`,W(sum(all.filter(l=>l.k==='pay'&&l.am===m),l=>l.amt)),W(sum(all.filter(l=>l.k==='cardp'&&l.am===m),l=>l.amt)),W(sum(all.filter(l=>(acc?l.am===m:l.cm===m)&&inScope(l)),l=>l.gst||0))||'—'])}
-  else if(S.etab==='gst'){const gl=cur.filter(l=>(+l.gst||0)>0),gT=sum(gl,l=>l.gst),m={};gl.forEach(l=>{const k=l.v+'|'+l.cat;(m[k]=m[k]||{v:l.v,cat:l.cat,g:0,a:0}).g+=+l.gst;m[k].a+=l.amt});
-    th=['Platform','Category','Base (excl. GST)','GST','Total paid','Share of GST'];tr=Object.values(m).sort((x,y)=>y.g-x.g).map(r=>[esc(r.v),esc(r.cat),W(r.a-r.g),W(r.g),W(r.a),pct(r.g/(gT||1))]);if(tr.length)tr.push(['<b>Total</b>','',W(sum(gl,l=>l.amt)-gT),`<b>${W(gT)}</b>`,W(sum(gl,l=>l.amt)),'100%'])}
+  let th,tr,gx='';
+  if(S.etab==='month'){th=['Month','Accrual','Cash','Accrual − cash','Payroll (accrual)','Card purchases','GST (incl.)'];tr=MONTHS.map((m,i)=>[ml(m),W(sA[i]),W(sC[i]),`<span class="${sA[i]-sC[i]>0?'neg':''}">${W(sA[i]-sC[i])}</span>`,W(sum(all.filter(l=>l.k==='pay'&&l.am===m),l=>l.amt)),W(sum(all.filter(l=>l.k==='cardp'&&l.am===m),l=>l.amt)),W(sum(all.filter(l=>(acc?l.am===m:l.cm===m)&&inScope(l)),l=>l.sgst||0))||'—'])}
+  else if(S.etab==='gst'){const gl=cur.filter(l=>(+l.sgst||0)>0),gT=sum(gl,l=>l.sgst),m={};gl.forEach(l=>{const k=l.dept+'|'+l.cat;(m[k]=m[k]||{d:l.dept,cat:l.cat,g:0,a:0}).g+=+l.sgst;m[k].a+=l.amt});
+    const gD={},gC={};gl.forEach(l=>{gD[l.dept]=(gD[l.dept]||0)+ +l.sgst;gC[l.cat]=(gC[l.cat]||0)+ +l.sgst});const top=o=>Object.entries(o).sort((x,y)=>y[1]-x[1])[0],td=top(gD),tc=top(gC),gB=sum(gl,l=>l.amt);
+    gx=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:4px 0 14px">${V6.tile('GST in this period',W(gT),'',`${gl.length} payment${gl.length>1?'s':''} · booked to ${GST_DEPT}`)}${V6.tile('GST share of operating spend',pct(gT/(op||1)),'',`avg ${gB?(gT/gB*100).toFixed(1):'0'}% on the base`)}${V6.tile('Most GST · department',td?W(td[1]):'—','',td?esc(td[0]):'')}${V6.tile('Most GST · category',tc?W(tc[1]):'—','',tc?esc(tc[0]):'')}</div>`;
+    th=['Department','Category','Base (excl. GST)','GST','Total paid','Share of GST'];tr=Object.values(m).sort((x,y)=>y.g-x.g).map(r=>[esc(r.d),esc(r.cat),W(r.a),W(r.g),W(r.a+r.g),pct(r.g/(gT||1))]);if(tr.length)tr.push(['<b>Total</b>','',W(sum(gl,l=>l.amt)),`<b>${W(gT)}</b>`,W(sum(gl,l=>l.amt)+gT),'100%'])}
   else{const key=S.etab;th=[{dept:'Department',cat:'Category',bu:'Vertical'}[key],'Amount','Share','GST (incl.)',...(key==='bu'?[]:BUS.map(x=>x.split(' ')[0]))];
-    tr=grpN(cur,l=>l[key],l=>l.amt).map(([k,v])=>{const r=[esc(k),W(v),pct(v/(tot||1)),W(sum(cur.filter(l=>l[key]===k),l=>l.gst||0))||'—'];if(key!=='bu')BUS.forEach(bu=>r.push(W(sum(cur.filter(l=>l[key]===k&&l.bu===bu),l=>l.amt))||'—'));return r})}
+    tr=grpN(cur,l=>l[key],l=>l.amt).map(([k,v])=>{const r=[esc(k),W(v),pct(v/(tot||1)),W(sum(cur.filter(l=>l[key]===k),l=>l.sgst||0))||'—'];if(key!=='bu')BUS.forEach(bu=>r.push(W(sum(cur.filter(l=>l[key]===k&&l.bu===bu),l=>l.amt))||'—'));return r})}
   const isOpL=l=>['op','pay','cardp'].includes(l.k),isNonL=l=>l.k==='non'&&!l.int;
   const msum=MONTHS.map(m=>{const A=l=>!l.cashOnly&&l.am===m,C=l=>!l.accOnly&&l.cm===m,t=f=>sum(all.filter(f),l=>l.amt);return {m,aO:t(l=>A(l)&&isOpL(l)),aN:t(l=>A(l)&&isNonL(l)),cO:t(l=>C(l)&&isOpL(l)),cN:t(l=>C(l)&&isNonL(l)),cA:t(l=>C(l)&&l.k==='adv'),cI:t(l=>C(l)&&l.int)}}).filter(x=>x.aO||x.aN||x.cO||x.cN||x.cA||x.cI);
   const mT=f=>sum(msum,f),mrow=(lab,x)=>[lab,W(x.aO),W(x.aN),`<b>${W(x.aO+x.aN)}</b>`,W(x.cO),W(x.cN),W(x.cA),`<b>${W(x.cO+x.cN+x.cA)}</b>`,W(x.cI),W(x.cO+x.cN+x.cA+x.cI)];
@@ -438,7 +443,7 @@ function expenses(){
   ${V6.head('Expenses',`<span class="live6"><i></i>${UPD}</span><span>${scopeL} · ${acc?'accrual — the month the cost belongs to':'cash — the month money left the bank'}</span><span>${period}</span>`,
     `${V6.seg([['accrual','Accrual'],['cash','Cash']],'basis',S.basis)}<div class="filters">${sel('f-m','Month',monthOpts,S.m,!!S.m)}</div>${startBtn().replace('class="btn"','class="b6"')}`)}
   <div class="tl6">
-    ${V6.tile(scopeL,W(tot),ci6>0?V6.delta(sT[ci6],sT[pj6],0):'',`avg ${V6.s2(tot/nM)} a month · GST ${W(sum(cur,l=>l.gst||0))}`)}
+    ${V6.tile(scopeL,W(tot),ci6>0?V6.delta(sT[ci6],sT[pj6],0):'',`avg ${V6.s2(tot/nM)} a month · GST ${W(sum(cur,l=>l.sgst||0))}`)}
     ${V6.tile('Payroll',W(kind('pay')),ci6>0?V6.delta(sP[ci6],sP[pj6],0):'',`${pct(kind('pay')/(op||1))} of operating`)}
     ${V6.tile(acc?'Card purchases':'Card purchases paid',W(kind('cardp')),ci6>0?V6.delta(sK[ci6],sK[pj6],0):'',`${pct(kind('cardp')/(op||1))} of operating`)}
     ${V6.tile('Non-operating expense',W(kind('non')),'',acc?'loans, drawings, capital':`advances paid ${W(kind('adv'))}`)}
@@ -449,7 +454,7 @@ function expenses(){
     <div class="muted small">A gap between the lines is money paid in one month for cost that belongs to another — e.g. October salaries paid in November.</div></div>
   ${remarks('expenses')}
   <div class="sec6" id="tables"><div class="sec6h"><h2>Breakdown</h2><div class="sec6t">${tabs('etab',[['month','Month'],['dept','Department'],['cat','Category'],['bu','Vertical'],['gst','GST']])}</div></div>
-    <div class="tw"><table class="tb6"><thead><tr>${th.map((h,i)=>`<th class="${i?'num':''}">${h}</th>`).join('')}</tr></thead><tbody>${tr.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'num':''}">${i?c:`<b>${c}</b>`}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${th.length}" class="muted">Nothing mapped in this period yet.</td></tr>`}</tbody></table></div></div>
+    ${gx}<div class="tw"><table class="tb6"><thead><tr>${th.map((h,i)=>`<th class="${i?'num':''}">${h}</th>`).join('')}</tr></thead><tbody>${tr.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'num':''}">${i?c:`<b>${c}</b>`}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${th.length}" class="muted">Nothing mapped in this period yet.</td></tr>`}</tbody></table></div></div>
     <div class="sec6"><div class="sec6h"><h2>Month-wise summary</h2></div>
     <div class="p6sub" style="margin-top:6px">Accrual is the month the cost belongs to. Cash is the month money left the bank. Cash expense leaves out internal transfers; internal transfers are shown on their own, and the last column is everything that left the bank.</div>
     <div class="tw"><table class="tb6"><thead><tr><th rowspan="2">Month</th><th class="num" colspan="3" style="text-align:center">Accrual expense</th><th class="num" colspan="4" style="text-align:center">Cash expense (excl. internal transfers)</th><th class="num" rowspan="2">Internal transfers</th><th class="num" rowspan="2">Total cash out</th></tr><tr><th class="num">Operating</th><th class="num">Non-operating</th><th class="num">Total</th><th class="num">Operating</th><th class="num">Non-operating</th><th class="num">Salary advances</th><th class="num">Total</th></tr></thead><tbody>
