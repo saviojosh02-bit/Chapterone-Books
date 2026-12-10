@@ -434,3 +434,13 @@ ALTER TABLE fin_card ADD COLUMN IF NOT EXISTS batch int;
 ALTER TABLE fin_card ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE fin_payslip ADD COLUMN IF NOT EXISTS batch int;
 ALTER TABLE fin_payslip ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
+-- Facebook (Meta) wallet: one row per month with Meta's spend and how it is split by vertical and department.
+CREATE TABLE IF NOT EXISTS fin_meta_month (
+  m text PRIMARY KEY,
+  rate numeric NOT NULL DEFAULT 18,
+  spend numeric NOT NULL DEFAULT 0,
+  gst numeric,
+  rows jsonb NOT NULL DEFAULT '[]',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

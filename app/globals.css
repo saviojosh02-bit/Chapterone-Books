@@ -285,8 +285,8 @@ h2 { font-weight: 600; font-size: 17px; }
 .tn-hello { display: flex; align-items: center; gap: 12px; color: var(--ink); font-size: 24px; font-weight: 500; letter-spacing: -0.01em; text-decoration: none !important; margin-right: auto; }
 .tn-av { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--deep); display: grid; place-items: center; font-size: 14px; font-weight: 700; }
 .tn-nav { display: flex; gap: 6px; flex-wrap: wrap; }
-.tn-nav a { padding: 10px 22px; border-radius: 99px; color: var(--muted); font-weight: 500; font-size: 14.5px; text-decoration: none !important; }
-.tn-nav a:hover { color: var(--ink); background: rgba(255,255,255,.7); }
+.tn-nav a { padding: 9px 20px; border-radius: 99px; color: var(--ink-2); font-weight: 500; font-size: 14.5px; text-decoration: none !important; background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(20,40,90,.06); }
+.tn-nav a:hover { color: var(--ink); border-color: #9DB7F5; }
 .tn-nav a.on { background: var(--accent); color: var(--deep); font-weight: 600; }
 .tn-act { display: flex; gap: 8px; align-items: center; margin-left: auto; }
 .tn .circle, .tn-pill { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none !important; }

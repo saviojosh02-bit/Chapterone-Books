@@ -73,13 +73,16 @@ const fyOf=d=>{const y=+d.slice(0,4),s=+d.slice(5,7)>=4?y:y-1;return `FY${String
 const FYS=[...new Set(BANK.map(b=>fyOf(b.d)))].sort().reverse();
 const fyOpts=[...FYS.map(f=>[f,fyLabel(f)]),['all','All years']];
 const opt=(list,v,blank)=>(blank?`<option value="">${blank}</option>`:'')+list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
-const POOL='Shared pool';
+const POOL='Shared pool',META_CAT='Meta Advertising',META_BU='Meta wallet',META=DATA.META||[];
+const isMeta=x=>x&&x.cat===META_CAT;
+const metaFund=()=>{const f={};for(const a of Object.values(ALLOC))if(a&&(a.cls==='op'||a.cls==='non'))for(const l of a.lines||[])if(isMeta(l))f[l.am]=(f[l.am]||0)+(+l.amt||0);for(const c of CARD)if(isMeta(c))f[c.am]=(f[c.am]||0)+(c.dr-c.cr);return f};
+const metaTot=r=>{const t=Math.round(r.rows.reduce((a,x)=>a+(+x.amt||0),0)*100)/100;const g=r.gst!=null?+r.gst:Math.round(t*r.rate/(100+r.rate)*100)/100;return{t,g}};
 const vendC=c=>{const p=(c.p||'');if(/meta|facebook/i.test(p))return 'Meta';if(/zoho/i.test(p))return 'Zoho';if(/openai|chatgpt/i.test(p))return 'OpenAI';if(/anthropic|claude/i.test(p))return 'Anthropic';if(/google/i.test(p))return 'Google';return p.replace(/^(PYU\*|RAZ\*|PAYU\*)/i,'').split(/\s+/).slice(0,2).join(' ')||'Other'};
 const vendB=b=>{const p=(b.p||'');if(/facebook|meta/i.test(p))return 'Meta';if(/zoho/i.test(p))return 'Zoho';if(/openai/i.test(p))return 'OpenAI';return p.replace(/^(NFT|FN|TO)[\/\s]*/i,'').split(/[\/\s]+/).slice(0,2).join(' ')||'Other'};
-const buOpts=v=>opt([POOL,...BUS],v,'Choose…'),deptOpts=v=>v===POOL?opt([POOL],v,'Choose…'):dOpt(v);
+const buOpts=v=>v===META_BU?opt([META_BU],v,''):opt([POOL,...BUS],v,'Choose…'),deptOpts=v=>v===POOL?opt([POOL],v,'Choose…'):v===META_BU?opt([META_BU],v,''):dOpt(v);
 const pSplitOk=c=>Array.isArray(c.split)&&c.split.length&&spSum(c.split)===100;
 const bankPool=()=>{const out=[];for(const [id,a] of Object.entries(ALLOC)){if(!(a.cls==='op'||a.cls==='non')||!BANK[id-1])continue;const b=BANK[id-1];(a.lines||[]).forEach((l,i)=>{if(l.bu!==POOL)return;out.push(Object.defineProperties({src:'bank',id:'B'+id+'.'+i,d:b.d,p:b.p,dr:+l.amt||0,cr:0,cat:l.cat,am:l.am,bu:POOL},{split:{get:()=>l.split,set:v=>{l.split=v},enumerable:true},gst:{get:()=>l.gst,set:v=>{l.gst=v},enumerable:true}}))})}return out};
-const poolGroups=()=>{const m={};[...CARD.filter(c=>c.bu===POOL),...bankPool()].forEach(c=>{const k=(c.cat||'')+'|'+(c.am||'');(m[k]=m[k]||{key:k,cat:c.cat||'No category',am:c.am,cs:[]}).cs.push(c)});return Object.values(m).map(g=>({...g,amt:r2(sum(g.cs,c=>c.dr-c.cr)),done:g.cs.every(pSplitOk),sp:(g.cs.find(pSplitOk)||{}).split})).sort((a,b)=>(a.am||'')<(b.am||'')?1:-1)};
+const poolGroups=()=>{const m={};[...CARD.filter(c=>c.bu===POOL),...bankPool()].filter(c=>!isMeta(c)).forEach(c=>{const k=(c.cat||'')+'|'+(c.am||'');(m[k]=m[k]||{key:k,cat:c.cat||'No category',am:c.am,cs:[]}).cs.push(c)});return Object.values(m).map(g=>({...g,amt:r2(sum(g.cs,c=>c.dr-c.cr)),done:g.cs.every(pSplitOk),sp:(g.cs.find(pSplitOk)||{}).split})).sort((a,b)=>(a.am||'')<(b.am||'')?1:-1)};
 const catOpts=v=>opt(v&&!CATS.includes(v)?[...CATS,v]:CATS,v||'','Choose…')+'<option value="__add">＋ Add new category…</option>';
 const amOpts=v=>['2026-02','2026-03',...FYM].map(m=>`<option value="${m}"${m===v?' selected':''}>${ml(m)}</option>`).join('');
 const hh=(ic,t,tag)=>`<div class="hh"><span class="ic" aria-hidden="true">${ic}</span><h2>${t}</h2>${tag?`<span class="tg">${tag}</span>`:''}</div>`;
@@ -110,7 +113,7 @@ const payPaid=p=>Math.min(p.net||0,payApp(p));
 // every expense line, with an accrual month and (if paid) a cash month
 function lines(){const out=[];
   for(const [id,a] of Object.entries(ALLOC)){const b=BANK[id-1],cm=mo(b.d);
-    if(LN(a.cls))for(const l of a.lines){const bs={k:a.cls==='op'?'op':'non',cat:l.cat,am:l.am,cm,note:l.note||'',int:a.cls==='int',v:(l.note&&l.note.trim())||vendB(b)},amt=+l.amt||0,gs=+l.gst||0;if(l.bu===POOL){if(pSplitOk(l)){for(const x of l.split)out.push({...bs,bu:x.bu,dept:x.dept,amt:amt*(+x.pct)/100,gst:gs*(+x.pct)/100})}else out.push({...bs,bu:'Unassigned',dept:'Pool not split',amt,gst:gs})}else out.push({...bs,bu:l.bu,dept:l.dept,amt,gst:gs})}
+    if(LN(a.cls))for(const l of a.lines){if(isMeta(l))continue;const bs={k:a.cls==='op'?'op':'non',cat:l.cat,am:l.am,cm,note:l.note||'',int:a.cls==='int',v:(l.note&&l.note.trim())||vendB(b)},amt=+l.amt||0,gs=+l.gst||0;if(l.bu===POOL){if(pSplitOk(l)){for(const x of l.split)out.push({...bs,bu:x.bu,dept:x.dept,amt:amt*(+x.pct)/100,gst:gs*(+x.pct)/100})}else out.push({...bs,bu:'Unassigned',dept:'Pool not split',amt,gst:gs})}else out.push({...bs,bu:l.bu,dept:l.dept,amt,gst:gs})}
     if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:p.net,t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
       for(const l of (a.xl||[]))out.push({k:a.xk==='non'?'non':'op',bu:l.bu,dept:l.dept,cat:l.cat,am:l.am,cm,amt:+l.amt||0});
       if(!ps.length)out.push({k:'pay',bu:'Unassigned',dept:'Payroll (not linked)',cat:'Payroll',am:null,cm,amt:paidAmt,cashOnly:1});
@@ -120,7 +123,14 @@ function lines(){const out=[];
   // payroll accrual comes from the register itself (cost of the month = gross pay)
   for(const p of PAY)if(p.fy==='FY26-27'&&!p.nc&&p.gross)for(const l of p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:p.m,cm:null,amt:p.gross*(+l.pct||0)/100,accOnly:1});
   // card purchases: accrual in their accrual month, cash when the bank paid the bill
-  for(const c of CARD){const amt=c.dr-c.cr,pb=c.paid?BANK[c.paid-1]:null;if(c.bu===POOL){if(pSplitOk(c)){for(const l of c.split)out.push({k:'cardp',bu:l.bu,dept:l.dept,cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt:amt*(+l.pct)/100,gst:(+c.gst||0)*(+l.pct)/100,note:c.note||'',v:vendC(c)})}else out.push({k:'cardp',bu:'Unassigned',dept:'Pool not split',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)});continue}out.push({k:'cardp',bu:c.bu||'Unassigned',dept:c.dept||'Not mapped',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)})}
+  for(const c of CARD){if(isMeta(c))continue;const amt=c.dr-c.cr,pb=c.paid?BANK[c.paid-1]:null;if(c.bu===POOL){if(pSplitOk(c)){for(const l of c.split)out.push({k:'cardp',bu:l.bu,dept:l.dept,cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt:amt*(+l.pct)/100,gst:(+c.gst||0)*(+l.pct)/100,note:c.note||'',v:vendC(c)})}else out.push({k:'cardp',bu:'Unassigned',dept:'Pool not split',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)});continue}out.push({k:'cardp',bu:c.bu||'Unassigned',dept:c.dept||'Not mapped',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)})}
+  // Facebook wallet: Meta Advertising top-ups are not expenses themselves. Accrual = Meta's spend of the month (GST included) split by vertical and department;
+  // cash = the month's top-ups split in the same proportions.
+  const FD=metaFund(),MM=Object.fromEntries(META.map(r=>[r.m,r]));
+  for(const r of META){const T=metaTot(r);for(const x of r.rows){if(!(+x.amt))continue;out.push({k:'op',bu:x.bu||'Unassigned',dept:x.dept||'Not mapped',cat:META_CAT,am:r.m,cm:null,amt:+x.amt,gst:T.t?T.g*(+x.amt)/T.t:0,note:'Facebook wallet',v:'Meta',accOnly:1})}}
+  for(const [m,F] of Object.entries(FD)){if(!F)continue;const r=MM[m],T=r?metaTot(r):null;
+    if(r&&T.t>0){for(const x of r.rows){if(!(+x.amt))continue;const sh=F*(+x.amt)/T.t;out.push({k:'op',bu:x.bu||'Unassigned',dept:x.dept||'Not mapped',cat:META_CAT,am:null,cm:m,amt:sh,gst:sh*T.g/T.t,note:'Facebook wallet',v:'Meta',cashOnly:1})}}
+    else out.push({k:'op',bu:'Unassigned',dept:'Meta spend not entered',cat:META_CAT,am:null,cm:m,amt:F,gst:0,note:'Facebook wallet',v:'Meta',cashOnly:1})}
   return out}
 
 // ================= BANKING =================
@@ -244,7 +254,7 @@ function mapDrawer(id){
   const payAuto=()=>{if(a.pay.length||cur)return;const pe=payeeOf(b),c=payCands('').find(p=>Math.abs(payBal(p,id)-b.wd)<1&&payeeScore(pe,p.name)>=3);if(c)addPay(c.id)};
   const lineTable=(k,total)=>{const ar=arrOf(k),tot=sum(ar,l=>+l.amt||0),diff=r2(total-tot);
     return `<div class="tw" style="margin-top:0"><table class="lines"><thead><tr><th style="width:22%">Vertical</th><th style="width:17%">Department</th><th>Category</th><th style="width:15%">Details (what for)</th><th style="width:11%">Accrual month</th><th style="width:10%" class="num">Amount paid</th><th style="width:9%" class="num">GST in it</th><th></th></tr></thead><tbody>
-      ${ar.map((l,i)=>`<tr><td><select data-lk="${k}" data-i="${i}" data-k="bu">${buOpts(l.bu)}</select></td><td><select data-lk="${k}" data-i="${i}" data-k="dept">${l.bu===POOL?opt([POOL],POOL,''):dOpt(l.dept)}</select></td>
+      ${ar.map((l,i)=>`<tr><td><select data-lk="${k}" data-i="${i}" data-k="bu">${buOpts(l.bu)}</select></td><td><select data-lk="${k}" data-i="${i}" data-k="dept">${l.bu===POOL?opt([POOL],POOL,''):l.bu===META_BU?opt([META_BU],META_BU,''):dOpt(l.dept)}</select></td>
         <td><select data-lk="${k}" data-i="${i}" data-k="cat">${catOpts(l.cat)}</select></td><td><input type="text" data-lk="${k}" data-i="${i}" data-k="note" value="${esc(l.note||'')}" placeholder="e.g. Zoho CRM"></td><td><select data-lk="${k}" data-i="${i}" data-k="am">${amOpts(l.am)}</select></td>
         <td><input class="amt" inputmode="decimal" data-lk="${k}" data-i="${i}" data-k="amt" value="${l.amt}"></td><td><input class="amt" inputmode="decimal" data-lk="${k}" data-i="${i}" data-k="gst" value="${l.gst||''}" placeholder="0"></td><td>${ar.length>1?`<button type="button" class="rem" data-rm="${k}:${i}" aria-label="Remove line">×</button>`:''}</td></tr>`).join('')}
       </tbody></table></div>
@@ -319,9 +329,9 @@ function mapDrawer(id){
   D.onchange=e=>{if(spEvent(e,gsp,draw))return;const t=e.target,d=t.dataset;
     if(t.value==='__add'&&d.k==='cat'){const n=addCat();if(!n){draw();return}t.innerHTML=catOpts(n);t.value=n}
     if(d.pamt){a.pamt[d.pamt]=r2(+t.value.replace(/[₹,\s]/g,'')||0);syncX();draw();return}
-    if(d.k&&d.i!=null&&d.lk){const L=arrOf(d.lk)[+d.i];L[d.k]=d.k==='amt'||d.k==='gst'?t.value.replace(/[₹,\s]/g,''):t.value;if(d.k==='bu'){if(t.value===POOL){L.dept=POOL}else if(L.dept===POOL)L.dept='';delete L.split}draw()}
+    if(d.k&&d.i!=null&&d.lk){const L=arrOf(d.lk)[+d.i];L[d.k]=d.k==='amt'||d.k==='gst'?t.value.replace(/[₹,\s]/g,''):t.value;if(d.k==='bu'){if(t.value===POOL){L.dept=POOL}else if(L.dept===POOL)L.dept='';delete L.split}if(d.k==='cat'){if(t.value===META_CAT){L.bu=META_BU;L.dept=META_BU;delete L.split}else if(L.bu===META_BU){L.bu='';L.dept=''}}draw()}
     else if(d.ck){const c=CARDX[d.ck];if(t.checked){a.cards.push(c.id);cedit[c.id]=cedit[c.id]||{...c}}else a.cards=a.cards.filter(x=>x!==c.id);draw()}
-    else if(d.c){cedit[d.c][d.k]=t.value;if(d.k==='bu'){if(t.value===POOL)cedit[d.c].dept=POOL;else if(cedit[d.c].dept===POOL)cedit[d.c].dept='';draw();return}$('dfoot').querySelectorAll('[data-save],[data-savenext]').forEach(x=>x.disabled=!okToSave())}
+    else if(d.c){cedit[d.c][d.k]=t.value;if(d.k==='cat'){const E=cedit[d.c];if(t.value===META_CAT){E.bu=META_BU;E.dept=META_BU;draw();return}else if(E.bu===META_BU){E.bu='';E.dept='';draw();return}}if(d.k==='bu'){if(t.value===POOL)cedit[d.c].dept=POOL;else if(cedit[d.c].dept===POOL)cedit[d.c].dept='';draw();return}$('dfoot').querySelectorAll('[data-save],[data-savenext]').forEach(x=>x.disabled=!okToSave())}
     else if(t.id==='advsid'){a.sid=t.value;draw()}
     else if(t.id==='note')a.note=t.value};
   D.oninput=e=>{const t=e.target,d=t.dataset;if(d.sp){spEvent(e,gsp,()=>{});return}
@@ -616,11 +626,11 @@ function cardDrawer(cid){const c=CARDX[cid],e={bu:c.bu,dept:c.dept,cat:c.cat,am:
     <div class="field"><label for="c-cat">Category</label><select id="c-cat">${catOpts(e.cat)}</select></div><div class="field"><label for="c-am">Accrual month</label><select id="c-am">${amOpts(e.am)}</select></div><div class="field"><label for="c-gst">GST included in this charge (₹)</label><input id="c-gst" inputmode="decimal" value="${e.gst||''}" placeholder="0"></div></div>
     <div class="flow">Accrual: <b>${ml(e.am)}</b> · Cash: <b>${pb?ml(mo(pb.d)):'when the bill payment is mapped in Banking'}</b></div>
     <div class="flow" id="c-poolnote" ${e.bu===POOL?'':'hidden'}>Shared pool: this charge is not tied to one department. Split the whole month's total in <b>Shared pools</b> on this page.</div><div class="lbl">Details — what was this for? (e.g. which software, which campaign)</div><textarea id="c-note">${esc(e.note)}</textarea>`;
-    $('c-cat').onchange=()=>{const t=$('c-cat');if(t.value==='__add'){const n=addCat();t.innerHTML=catOpts(n||'');t.value=n||''}};
+    $('c-cat').onchange=()=>{const t=$('c-cat');if(t.value==='__add'){const n=addCat();t.innerHTML=catOpts(n||'');t.value=n||''}if(t.value===META_CAT){$('c-bu').innerHTML=buOpts(META_BU);$('c-dept').innerHTML=deptOpts(META_BU);$('c-poolnote').hidden=true}else if($('c-bu').value===META_BU){$('c-bu').innerHTML=buOpts('');$('c-dept').innerHTML=deptOpts('');}};
     $('c-bu').onchange=()=>{const v=$('c-bu').value;$('c-dept').innerHTML=deptOpts(v===POOL?POOL:'');$('c-dept').value=v===POOL?POOL:'';$('c-poolnote').hidden=v!==POOL};
     $('dfoot').innerHTML=`${pb?`<button class="btn ghost" type="button" data-openbank="${c.paid}">Open the bank payment</button>`:''}<button class="btn ghost" type="button" data-delone="card:${c.id}" style="color:#B42318">Delete</button><span style="flex:1"></span><button class="btn" type="button" data-savec>Save</button>`});
   $('drawer').onclick=ev=>{const t=ev.target.closest('button');if(!t)return;if(t.dataset.openbank)return mapDrawer(+t.dataset.openbank);
-    if('savec' in t.dataset){if($('c-bu').value===POOL)$('c-dept').value=POOL;Object.assign(c,{bu:$('c-bu').value,dept:$('c-dept').value,cat:$('c-cat').value,am:$('c-am').value,note:$('c-note').value,gst:+String($('c-gst').value||0).replace(/[₹,\s]/g,'')||0});closeDrawer();render();toast('Card transaction saved')}}}
+    if('savec' in t.dataset){if($('c-bu').value===POOL)$('c-dept').value=POOL;if($('c-cat').value===META_CAT){$('c-bu').innerHTML=buOpts(META_BU);$('c-dept').innerHTML=deptOpts(META_BU)}Object.assign(c,{bu:$('c-bu').value,dept:$('c-dept').value,cat:$('c-cat').value,am:$('c-am').value,note:$('c-note').value,gst:+String($('c-gst').value||0).replace(/[₹,\s]/g,'')||0});closeDrawer();render();toast('Card transaction saved')}}}
 
 function payDrawer(pid){const p=PAYX[pid],F=[['base','Base / earnings'],['allow','Allowances'],['gross','Gross pay'],['tds','TDS'],['ret','Retention'],['epf','Employee PF'],['erpf','Employer PF'],['pt','Professional tax'],['lwf','Welfare / LWF'],['oded','Other deductions'],['adv','Advance recovery'],['rel','Retention release'],['net','Net payable'],['ctc','Employer cost / CTC']];
   let pick=p.bank,fwd=false;const sp=p.split.map(l=>({...l}));const v={};F.forEach(([k])=>v[k]=p[k]);
@@ -820,7 +830,9 @@ function importDrawer(kind){let k=kind==='card'?'card':kind==='payroll'?'payroll
     const b=e.target.closest('[data-imp]');if(!b)return;const f=$('impf').files[0];if(!f){$('impres').innerHTML='<span class="bad-b">Choose a file first.</span>';return}
     b.disabled=true;$('impres').textContent='Importing…';try{const r=await API.importFile(f,($('impgrp')||{}).value?.trim()||'',k);$('impres').innerHTML=`<span class="ok-b">✓ ${esc(r.summary)}</span>`;$('dfoot').innerHTML='<span style="flex:1"></span><button class="btn" type="button" data-reload>Done</button>';$('drawer').onclick=ev=>{if(ev.target.closest('[data-reload]'))API.reload()}}catch(err){$('impres').innerHTML=`<span class="bad-b">${esc(err.message||'Import failed')}</span>`;b.disabled=false}}}
 function render(){_pm=null;const v=S.v;
-  $('main').innerHTML=v==='banking'?(S.acct==='card'?card():bankingPro()):v==='payroll'?payroll():expenses();sync()}
+  $('main').innerHTML=v==='banking'?(S.acct==='card'?card():bankingPro()):v==='payroll'?payroll():expenses();sync();
+  // remember filters, sort, tabs and month while you move between modules (kept for this browser session)
+  try{const o={};for(const k in S)if(k!=='v'&&k[0]!=='_')o[k]=S[k];sessionStorage.setItem('fin:S',JSON.stringify(o))}catch(e){}}
 $('main').addEventListener('click',e=>{const t=e.target.closest('[data-id],[data-card],[data-p],button');if(!t)return;const d=t.dataset;
   if(d.flag)return flagDrawer(d.flag);if('delshown' in d)return delDrawer(S._del);if(d.id)return mapDrawer(+d.id);if(d.card)return cardDrawer(d.card);if(d.pool)return poolDrawer(d.pool);if(d.p)return payDrawer(d.p);
   if(d.dir){S.dir=d.dir;S.page=0;if(e.target.closest('[data-unm]'))S.st='un'}else if(d.st){S.st=d.st;S.page=0}else if(d.pg)S.page+=+d.pg;else if(d.basis)S.basis=d.basis;else if(d.scope)S.scope=d.scope;else if(d.cst){S.cst=d.cst;S.cpage=0}else if(d.cpg)S.cpage=(S.cpage||0)+ +d.cpg;
@@ -846,6 +858,7 @@ $('main').addEventListener('mousemove',e=>{const box=e.target.closest('.c6');if(
 $('main').addEventListener('mouseleave',e=>{root.querySelectorAll('.tp6').forEach(t=>t.hidden=true);root.querySelectorAll('.gl').forEach(g=>g.setAttribute('visibility','hidden'));root.querySelectorAll('.vb6.on').forEach(r=>r.classList.remove('on'))},true);
 $('scrim').onclick=closeDrawer;$('dx').onclick=closeDrawer;const onKey=e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDrawer()};document.addEventListener('keydown',onKey);
 for(const [id,a] of Object.entries(ALLOC))if(a.stm)for(const x of a.stm)SL.push({bank:+id,grp:x.grp,amt:+x.amt});
+try{const sv=JSON.parse(sessionStorage.getItem('fin:S')||'null');if(sv)for(const k in sv)if(k!=='v'&&k[0]!=='_')S[k]=sv[k]}catch(e){}
 S.v=VIEW;if(OPTS.acct)S.acct=OPTS.acct;snapshot();render();
 const onImp=()=>importDrawer(S.acct==='card'?'card':'bank');window.addEventListener('fin:import',onImp);if(OPTS.openImport)onImp();
 return ()=>{document.removeEventListener('keydown',onKey);window.removeEventListener('fin:import',onImp)};

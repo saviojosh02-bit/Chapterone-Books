@@ -6,9 +6,15 @@ import { startFin } from './finApp.js';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
 import { FIN_CSS } from './finCss.js';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore
+import { startWallet } from './walletApp.js';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore
+import { WALLET_CSS } from './walletCss.js';
 
 type Row = Record<string, unknown>;
-type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[]; lists?: { bus: string[]; depts: string[]; cats: string[] }; notes?: Record<string, string>; imports?: Row[] };
+type Raw = { bank: Row[]; maps: { bank_id: number; data: Row }[]; card: Row[]; pay: Row[]; lists?: { bus: string[]; depts: string[]; cats: string[] }; notes?: Record<string, string>; imports?: Row[]; meta?: Row[] };
 
 const SHELL = `<main id="main"></main><div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt" hidden>
@@ -25,7 +31,7 @@ function prepare(raw: Raw) {
   for (const m of raw.maps) { const id = local.get(m.bank_id); if (id) MAPS[id] = m.data; }
   const CARD = raw.card.map((c) => ({ ...(c.data as Row), id: c.id, d: c.d, p: c.p, dr: c.dr, cr: c.cr, grp: c.grp, paid: L(c.paid) }));
   const PAY = raw.pay.map((p) => ({ ...(p.data as Row), id: p.id, fy: p.fy, m: p.m, sid: p.sid, name: p.name, bank: L(p.bank) }));
-  return { BANK, MAPS, CARD, PAY, LISTS: raw.lists ?? null, NOTES: raw.notes ?? {}, IMPORTS: raw.imports ?? [] };
+  return { BANK, MAPS, CARD, PAY, LISTS: raw.lists ?? null, NOTES: raw.notes ?? {}, IMPORTS: raw.imports ?? [], META: raw.meta ?? [] };
 }
 
 async function asJson(r: Response) {
@@ -34,7 +40,7 @@ async function asJson(r: Response) {
   return j;
 }
 
-export default function FinWorkspace({ view, acct, openImport }: { view: 'banking' | 'expenses' | 'payroll'; acct?: 'bank' | 'card'; openImport?: boolean }) {
+export default function FinWorkspace({ view, acct, openImport }: { view: 'banking' | 'expenses' | 'payroll' | 'wallet'; acct?: 'bank' | 'card'; openImport?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [err, setErr] = useState('');
@@ -47,14 +53,15 @@ export default function FinWorkspace({ view, acct, openImport }: { view: 'bankin
         const raw = (await asJson(await fetch('/api/fin/data', { cache: 'no-store' }))) as Raw;
         if (dead || !host.current) return;
         const root = host.current.shadowRoot ?? host.current.attachShadow({ mode: 'open' });
-        root.innerHTML = `<style>${FIN_CSS}</style>${SHELL}`;
+        root.innerHTML = view === 'wallet' ? `<style>${WALLET_CSS}</style><div id="wal"></div>` : `<style>${FIN_CSS}</style>${SHELL}`;
         const api = {
           save: (out: unknown) => fetch('/api/fin/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).then(asJson),
           remove: (body: unknown) => fetch('/api/fin/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(asJson),
           importFile: (f: File, grp: string, kind: string) => { const fd = new FormData(); fd.append('file', f); fd.append('grp', grp); fd.append('kind', kind); return fetch('/api/fin/import', { method: 'POST', body: fd }).then(asJson); },
+          meta: (body: unknown) => fetch('/api/fin/meta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(asJson),
           reload: () => setNonce((n) => n + 1),
         };
-        stop = startFin(root, prepare(raw), view, api, { acct, openImport: openImport && nonce === 0 });
+        stop = view === 'wallet' ? startWallet(root, prepare(raw), api) : startFin(root, prepare(raw), view, api, { acct, openImport: openImport && nonce === 0 });
         setState('ready');
       } catch (e) { if (!dead) { setErr((e as Error).message); setState('error'); } }
     })();

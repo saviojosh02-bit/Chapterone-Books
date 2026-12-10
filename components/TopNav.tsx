@@ -10,6 +10,7 @@ const NAV = [
   { href: '/expenses', label: 'Expenses', match: ['/expenses'] },
   { href: '/bank', label: 'Banking', match: ['/bank', '/cards'] },
   { href: '/payroll', label: 'Payroll', match: ['/payroll'] },
+  { href: '/wallet', label: 'Wallet', match: ['/wallet'] },
   { href: '/reports', label: 'Reports', match: ['/reports'] },
 ];
 
