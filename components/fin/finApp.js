@@ -473,10 +473,10 @@ function card(){
   return V6.shell(`
   ${V6.head('Banking',`<span class="live6"><i></i>${CARD.length?`Statements ${ml(CARD.reduce((m,c)=>c.d<m?c.d:m,'9999').slice(0,7))} – ${ml(CARD.reduce((m,c)=>c.d>m?c.d:m,'').slice(0,7))}`:'No card statement imported yet'}</span>`,`<div class="filters">${accts}</div><button class="b6" type="button" data-act="importcard">＋ Import statement</button>`)}
   <div class="tl6">
-    ${V6.tile('Net card spend',W(netc),ci6>0?V6.delta(sN[ci6],sN[pi6],0):'','','#2B4BB8')}
-    ${V6.tile('Purchases',W(pur),'','','#E05AA0')}
-    ${V6.tile('Refunds & waivers',W(ref),'','','#F59E0B')}
-    ${V6.tile('Paid from bank',W(paidV),'','','#14A38B')}
+    ${V6.tile('Net card spend',W(netc),ci6>0?V6.delta(sN[ci6],sN[pi6],0):'','','')}
+    ${V6.tile('Purchases',W(pur),'','','')}
+    ${V6.tile('Refunds & waivers',W(ref),'','','')}
+    ${V6.tile('Paid from bank',W(paidV),'','','')}
   </div>
   <div class="sec6"><div class="sec6h"><h2>Card spend</h2></div>
     <div class="sec6r">${V6.legend([{n:'Net card spend',c:'#2B4BB8',v:W(netc)},{n:'Paid from Federal Bank',c:'#14A38B',v:W(sum(sB,x=>x))}])}<span class="tag6">${PERIOD}</span></div>
