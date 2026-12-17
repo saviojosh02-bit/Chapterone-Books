@@ -6,7 +6,7 @@ export type Workspace = { key: WsKey; name: string; short: string; blurb: string
 export const WORKSPACES: Workspace[] = [
   {
     key: 'finance', name: 'Finance', short: 'Revenue, collections and expenses', home: '/overview',
-    blurb: 'Follow what comes in and what goes out: revenue, billing, collections, expenses and campaign returns.',
+    blurb: "Know what came in, what went out, and what's left.",
     icon: ['M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1', 'M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'],
     nav: [
       { href: '/overview', label: 'Overview', match: ['/overview'], keepMonth: true },
@@ -19,19 +19,19 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     key: 'insights', name: 'Insights', short: 'Forecasts and KPIs', home: '/insights',
-    blurb: 'See where the business is heading, with forecasts, budgets and live KPI dashboards.',
+    blurb: "Forecasts, budgets and live KPIs to see where the business is heading.",
     icon: ['M3 3v16a2 2 0 0 0 2 2h16', 'm19 9-5 5-4-4-3 3'],
     nav: [{ href: '/insights', label: 'KPI dashboards', match: ['/insights'] }],
   },
   {
     key: 'people', name: 'People', short: 'Payroll and payslips', home: '/payroll',
-    blurb: "Run payroll, send payslips and keep every employee's record in one place.",
+    blurb: "Pay your team on time and keep every record in order.",
     icon: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
     nav: [{ href: '/payroll', label: 'Payroll', match: ['/payroll'] }],
   },
   {
     key: 'projects', name: 'Projects', short: 'Costs and revenue by project', home: '/projects',
-    blurb: "Follow each project's cost and income, drawn from payroll, expenses and revenue.",
+    blurb: "Cost, income and progress for every project, side by side.",
     icon: ['M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z', 'M8 10v4', 'M12 10v2', 'M16 10v6'],
     nav: [{ href: '/projects', label: 'Projects', match: ['/projects'] }],
   },
