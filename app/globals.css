@@ -515,8 +515,8 @@ th { font-weight: 500; }
 @media (max-width: 640px) { .cur { font-size: 16px; } }
 
 /* ---- Sign-in and workspace chooser: grid frame, navy panel, motion ---- */
-.ax { min-height: 100vh; background: #DFE4EE; padding: 22px; font-family: 'Outfit', var(--font); color: #161B2C; }
-.ax-frame { max-width: 1480px; margin: 0 auto; min-height: calc(100vh - 44px); border-radius: 34px; position: relative; overflow: hidden; display: flex; flex-direction: column; background-color: #F2F4F9; background-image: linear-gradient(#E3EAF5 1px, transparent 1px), linear-gradient(90deg, #E3EAF5 1px, transparent 1px); background-size: 64px 64px; background-position: calc(50% - 32px) 0; }
+.ax { min-height: 100vh; background: #F2F4F9; padding: 0; font-family: 'Outfit', var(--font); color: #161B2C; }
+.ax-frame { width: 100%; margin: 0; min-height: 100vh; border-radius: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; background-color: #F2F4F9; background-image: linear-gradient(#E3EAF5 1px, transparent 1px), linear-gradient(90deg, #E3EAF5 1px, transparent 1px); background-size: 64px 64px; background-position: calc(50% - 32px) 0; }
 .ax-hd { display: flex; align-items: center; justify-content: space-between; padding: 22px 34px 0; }
 .ax-lg { width: 56px; height: 56px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(19,41,111,.08); }
 .ax-lg img { width: 40px; display: block; }
@@ -555,9 +555,9 @@ th { font-weight: 500; }
 .ax-row { display: flex; justify-content: flex-end; font-size: 13.5px; }
 .ax-row a { color: #13296F; font-weight: 600; }
 .ax-sec { margin: 0; text-align: center; font-size: 12.5px; color: #7A8196; }
-@media (max-width: 900px) { .ax-body { grid-template-columns: 1fr; } .ax-panel { min-height: 380px; padding: 32px 28px; } .ax-t { white-space: normal; } }
+@media (max-width: 900px) { .ax-hd { padding: 16px 18px 0; } .ax-body { padding: 12px; } .ax-body { grid-template-columns: 1fr; } .ax-panel { min-height: 380px; padding: 32px 28px; } .ax-t { white-space: normal; } }
 
-.wg-wrap { flex: 1; width: 100%; max-width: 1216px; margin: 0 auto; padding: 64px 8px 34px; }
+.wg-wrap { flex: 1; width: 100%; max-width: 1216px; margin: 0 auto; padding: 64px 24px 34px; }
 .wg-t { margin: 0 0 40px; font-size: clamp(40px, 5vw, 64px); font-weight: 500; letter-spacing: -.04em; line-height: 1.04; }
 .wg-t em { font-style: normal; color: #0A8FD6; }
 .wg-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding-top: 10px; }
