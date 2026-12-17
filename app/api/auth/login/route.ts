@@ -42,6 +42,12 @@ export const POST = handler(async (req) => {
     }
   }
 
+  // Accounts created from an invite or a reset link keep their own password hash in the database.
+  if (!userId && e !== sharedEmail) {
+    const [u] = await sql`SELECT id, password_hash FROM users WHERE email = ${e} AND active`;
+    if (u?.password_hash && (await bcrypt.compare(pw, u.password_hash))) userId = u.id;
+  }
+
   if (!userId) {
     await audit(null, 'login_failed', { email: e });
     throw new HttpError(401, 'Email or password is incorrect');

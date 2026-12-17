@@ -60,6 +60,8 @@ export async function apiUser(req: Request, opts?: { admin?: boolean }): Promise
   const u = await currentUser();
   if (!u) throw new HttpError(401, 'Please sign in');
   if (opts?.admin && u.role !== 'admin') throw new HttpError(403, 'Admins only');
+  // Members have view-only access: every change (POST, PUT, PATCH, DELETE) needs an admin.
+  if (u.role !== 'admin' && req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(403, 'View-only access: changes can only be made by an admin');
   return u;
 }
 
