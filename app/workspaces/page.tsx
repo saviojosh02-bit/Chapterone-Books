@@ -7,5 +7,5 @@ export const metadata = { title: 'Choose a workspace · Chapterone Academy' };
 
 export default async function Workspaces() {
   const user = await requireUser();
-  return <WorkspacePicker first={firstNameFromEmail(user.email)} />;
+  return <WorkspacePicker first={firstNameFromEmail(user.email)} isAdmin={user.role === 'admin'} />;
 }
