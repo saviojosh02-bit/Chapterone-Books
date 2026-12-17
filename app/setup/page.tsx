@@ -7,7 +7,7 @@ export default function Setup() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr('');
     const f = Object.fromEntries(new FormData(e.currentTarget));
-    try { await api('/api/auth/setup', f); window.location.href = '/overview'; } catch (e) { setErr((e as Error).message); }
+    try { await api('/api/auth/setup', f); window.location.href = '/workspaces'; } catch (e) { setErr((e as Error).message); }
   }
   return (
     <AuthShell>

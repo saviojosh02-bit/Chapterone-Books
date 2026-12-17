@@ -13,7 +13,7 @@ export default function SetPasswordForm({ title, eyebrow, endpoint, token, askNa
     setBusy(true);
     try {
       await api(endpoint, { token, password: f.get('password'), name: f.get('name') ?? undefined });
-      window.location.href = '/overview';
+      window.location.href = '/workspaces';
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
   return (

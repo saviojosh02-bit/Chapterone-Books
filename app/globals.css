@@ -523,3 +523,42 @@ th { font-weight: 500; }
 .lg2-chips span { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 99px; padding: 7px 14px; font-size: 13px; font-weight: 500; }
 .lg2-foot { position: relative; z-index: 1; color: rgba(255,255,255,.65); font-size: 12.5px; }
 @media (max-width: 480px) { .lg2-card { padding: 30px 22px 26px; border-radius: 24px; } .lg2::before, .lg2::after { display: none; } }
+
+/* ---- Workspaces: chooser page and in-app switcher ---- */
+.ol { min-height: 100vh; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 70px 18px 40px; font-family: 'Outfit', var(--font); background: linear-gradient(160deg, #0F2160 0%, #17338F 50%, #0A8FD6 115%); }
+.ol::before { content: "✦"; position: absolute; left: 6%; top: 12%; font-size: 160px; line-height: 1; color: rgba(255,255,255,.10); }
+.ol::after { content: "✦"; position: absolute; right: 7%; bottom: 10%; font-size: 260px; line-height: 1; color: rgba(255,255,255,.08); pointer-events: none; }
+.ol-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(520px 520px at 80% 10%, rgba(0,195,255,.35), transparent 70%), radial-gradient(420px 420px at 10% 95%, rgba(169,222,255,.22), transparent 70%); }
+.ol-wide { position: relative; z-index: 1; width: 100%; max-width: 1180px; text-align: center; }
+.ol-h { font-size: clamp(40px, 5.6vw, 72px); font-weight: 500; letter-spacing: -.04em; line-height: 1.04; margin: 0 0 10px; color: #fff; }
+.ol-h em { font-style: normal; color: #A9DEFF; }
+.wcards { display: flex; gap: 16px; width: 100%; height: 430px; margin-top: 30px; text-align: left; }
+.wc { flex: 1; min-width: 0; position: relative; overflow: hidden; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; justify-content: flex-end; cursor: pointer; background: #fff; color: #161B2C; box-shadow: 0 30px 80px rgba(5,15,50,.35); outline: none; transition: flex .5s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
+.wc.on { flex: 2.2; box-shadow: 0 30px 80px rgba(5,15,50,.45), 0 0 0 4px rgba(169,222,255,.55); }
+.wc:focus-visible { box-shadow: 0 0 0 4px #00C3FF; }
+.wc .no { position: absolute; left: 22px; top: 16px; font-size: 64px; font-weight: 300; letter-spacing: -.04em; color: #E3EAF6; line-height: 1; transition: opacity .3s; }
+.wc.on .no { opacity: 0; }
+.wc .art { position: absolute; left: 10px; right: 10px; top: 10px; height: 40%; border-radius: 20px; overflow: hidden; opacity: 0; transition: opacity .4s; }
+.wc .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wc.on .art { opacity: 1; }
+.wc .wic { color: #13296F; margin-bottom: 12px; align-self: flex-start; }
+.wc .wic svg { width: 30px; height: 30px; display: block; }
+.wc h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.02em; color: #161B2C; transition: font-size .4s; }
+.wc.on h3 { font-size: 32px; }
+.wc .ds { margin: 0; color: #7A8196; font-size: 14.5px; line-height: 1.6; max-height: 0; opacity: 0; overflow: hidden; transition: .4s; }
+.wc.on .ds { max-height: 110px; opacity: 1; margin-top: 10px; }
+.wc .go { align-self: flex-start; max-height: 0; opacity: 0; overflow: hidden; border: 0; background: #13296F; color: #fff; border-radius: 99px; font: 600 14px 'Outfit', var(--font); padding: 0 22px; cursor: pointer; transition: .4s; }
+.wc.on .go { max-height: 46px; opacity: 1; margin-top: 18px; padding: 12px 24px; }
+.wc .go:hover { background: #10226a; }
+@media (max-width: 860px) { .wcards { flex-direction: column; height: auto; } .wc, .wc.on { flex: none; min-height: 140px; } .wc.on { min-height: 380px; } .ol::before, .ol::after { display: none; } }
+.sw { position: relative; }
+.cur { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 6px 16px 6px 6px; cursor: pointer; font: 600 19px 'Outfit', var(--font); letter-spacing: -.01em; color: var(--ink); box-shadow: 0 1px 2px rgba(20,40,90,.06); }
+.cur .m, .swm .m { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #13296F; background: #D6EFFF; flex: none; }
+.swm { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; min-width: 290px; background: #fff; border-radius: 20px; padding: 8px; box-shadow: 0 18px 50px rgba(19,41,111,.22); }
+.swm .mi { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; color: var(--ink); text-decoration: none !important; }
+.swm .mi:hover, .swm .mi.here { background: #F2F4F9; }
+.swm .mi b { display: block; font: 600 15px 'Outfit', var(--font); }
+.swm .mi small { display: block; color: var(--muted); font-size: 12px; }
+.swm hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.tn-hello .tn-logo { text-decoration: none !important; }
+@media (max-width: 640px) { .cur { font-size: 16px; } }

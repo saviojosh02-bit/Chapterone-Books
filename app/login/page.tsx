@@ -10,7 +10,7 @@ export default function Login() {
     const f = new FormData(e.currentTarget);
     try {
       await api('/api/auth/login', { email: f.get('email'), password: f.get('password') });
-      window.location.href = '/overview';
+      window.location.href = '/workspaces';
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
   return (
