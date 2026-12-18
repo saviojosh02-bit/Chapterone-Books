@@ -23,14 +23,19 @@ export const POST = handler(async (req) => {
   let scopeMonths: string[] = [];
   try { scopeMonths = (JSON.parse(String(fd.get('months') ?? '[]')) as string[]).filter((m) => /^\d{4}-\d{2}$/.test(m)); } catch { /* ignore */ }
 
+  // replace=YYYY-MM: that month's saved payments and settlements are removed and the file's rows for it go in instead
+  const replace = /^\d{4}-\d{2}$/.test(String(fd.get('replace') ?? '')) ? String(fd.get('replace')) : '';
+
   let rep;
   try { rep = parseRazorpay(await file.arrayBuffer(), file.name); } catch (e) { throw new HttpError(400, (e as Error).message); }
 
   const hist = new Set((await sql<{ m: string }[]>`SELECT to_char(month,'YYYY-MM') AS m FROM rz_history`).map((x) => x.m));
+  if (replace && hist.has(replace)) throw new HttpError(400, 'That month is in the Razorpay history and cannot be replaced');
+  const rm = replace ? `${replace}-01` : '0001-01-01';
   const payIds = rep.payments.map((p) => p.id).concat(rep.refunds.map((p) => p.id));
   const setIds = rep.settlements.map((s) => s.id);
-  const havePay = new Set(payIds.length ? (await sql<{ id: string }[]>`SELECT payment_id AS id FROM rz_payments WHERE payment_id IN ${sql(payIds)}`).map((x) => x.id) : []);
-  const haveSet = new Set(setIds.length ? (await sql<{ id: string }[]>`SELECT settlement_id AS id FROM rz_settlements WHERE settlement_id IN ${sql(setIds)}`).map((x) => x.id) : []);
+  const havePay = new Set(payIds.length ? (await sql<{ id: string }[]>`SELECT payment_id AS id FROM rz_payments WHERE payment_id IN ${sql(payIds)} AND month <> ${rm}`).map((x) => x.id) : []);
+  const haveSet = new Set(setIds.length ? (await sql<{ id: string }[]>`SELECT settlement_id AS id FROM rz_settlements WHERE settlement_id IN ${sql(setIds)} AND month <> ${rm}`).map((x) => x.id) : []);
 
   const newPay = rep.payments.filter((p) => !hist.has(ml(p.month)) && !havePay.has(p.id));
   const newRef = rep.refunds.filter((p) => !hist.has(ml(p.month)) && !havePay.has(p.id));
@@ -43,7 +48,7 @@ export const POST = handler(async (req) => {
 
   // settlements that payments point to but that are in neither this report nor the system yet
   const known = new Set([...setIds, ...haveSet]);
-  const stored = new Set((await sql<{ id: string }[]>`SELECT settlement_id AS id FROM rz_settlements`).map((x) => x.id));
+  const stored = new Set((await sql<{ id: string }[]>`SELECT settlement_id AS id FROM rz_settlements WHERE month <> ${rm}`).map((x) => x.id));
   const pend = new Map<string, number>();
   for (const p of rep.payments) if (!hist.has(ml(p.month)) && p.settlement_id && !known.has(p.settlement_id) && !stored.has(p.settlement_id)) pend.set(p.settlement_id, r2((pend.get(p.settlement_id) ?? 0) + p.amount - p.fee));
 
@@ -63,8 +68,13 @@ export const POST = handler(async (req) => {
   };
   if (mode === 'review') return NextResponse.json({ ok: true, ...summary });
 
-  if (!newPay.length && !newRef.length && !newSet.length) return NextResponse.json({ ok: true, ...summary, nothingNew: true });
+  if (replace && ![...rep.payments, ...rep.refunds].some((p) => ml(p.month) === replace) && !rep.settlements.some((x) => ml(x.month) === replace)) throw new HttpError(400, `This report has no rows for ${replace}, so nothing was replaced`);
+  if (!replace && !newPay.length && !newRef.length && !newSet.length) return NextResponse.json({ ok: true, ...summary, nothingNew: true });
   const importId = await sql.begin(async (tx) => {
+    if (replace) {
+      await tx`DELETE FROM rz_payments WHERE month = ${rm}`;
+      await tx`DELETE FROM rz_settlements WHERE month = ${rm}`;
+    }
     const [imp] = await tx<{ id: number }[]>`INSERT INTO rz_imports (filename, scope, rows_total, payments_new, payments_skipped, settlements_new, settlements_skipped, imported_by)
       VALUES (${rep.name.slice(0, 255)}, ${scope}, ${rep.rows}, ${newPay.length + newRef.length}, ${skipPay}, ${newSet.length}, ${skipSet}, ${user.id}) RETURNING id`;
     const prow = [
@@ -84,6 +94,6 @@ export const POST = handler(async (req) => {
     }
     return imp.id;
   });
-  await audit(user.id, 'razorpay_imported', { importId, file: rep.name, scope, payments: newPay.length, refunds: newRef.length, settlements: newSet.length, skipped: skipPay + skipSet });
+  await audit(user.id, 'razorpay_imported', { importId, replace: replace || undefined, file: rep.name, scope, payments: newPay.length, refunds: newRef.length, settlements: newSet.length, skipped: skipPay + skipSet });
   return NextResponse.json({ ok: true, ...summary, importId });
 });

@@ -64,7 +64,16 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
   }), [rows, cur]);
   const fys = [...new Set(all.map((r) => r.f))];
   const [per, setPer] = useState(rows.some((r) => fyOf(r.m) === fyOf(cur)) ? String(fyOf(cur)) : 'all'), [mon, setMon] = useState('all'), [V, setV] = useState<View>('month'), [c1, setC1] = useState<View>('month'), [c2, setC2] = useState<View>('month');
-  const [imp, setImp] = useState(false), [toast, setToast] = useState('');
+  const [imp, setImp] = useState(false), [toast, setToast] = useState(''), [repl, setRepl] = useState(''), [del, setDel] = useState(''), [dbusy, setDbusy] = useState(false);
+  const router = useRouter();
+  async function delMonth(m: string) {
+    setDbusy(true);
+    try {
+      const r = await fetch('/api/razorpay/month', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ month: m }) }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong');
+      setToast(`${ml(m)} deleted: ${j.payments} payments and ${j.settlements} settlements removed. Upload the report again when it is ready.`); setTimeout(() => setToast(''), 9000); setDel(''); router.refresh();
+    } catch (e) { setToast((e as Error).message); setTimeout(() => setToast(''), 9000); } finally { setDbusy(false); }
+  }
   const rowsP = per === 'all' ? all : all.filter((r) => String(r.f) === per);
   const rows0 = mon === 'all' || !rowsP.some((r) => r.m === mon) ? rowsP : rowsP.filter((r) => r.m === mon);
   const g = sum(rows0, (r) => r.gross), c = sum(rows0, (r) => r.fee), gs = sum(rows0, (r) => r.gst), n = sum(rows0, (r) => r.n), sn = sum(rows0, (r) => r.sn), st = sum(rows0, (r) => r.sett), rf = sum(rows0, (r) => r.ref);
@@ -160,7 +169,19 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
           {tbl.map((r) => <tr key={r.label}><td>{r.label}</td>{V === 'month' && <td>{r.fy}</td>}<td>{N(r.n)}</td><td>{N(r.gross)}</td><td>{N(r.fee)}</td><td>{N(r.fee - r.gst)}</td><td>{N(r.gst)}</td><td>{N(r.gross - r.fee)}</td><td>{N(r.ref)}</td><td>{pc(r.gross ? r.fee / r.gross : null, 2)}</td><td className={r.g == null ? '' : r.g < 0 ? 'r' : 'g'}>{r.g == null ? '—' : `${r.g > 0 ? '+' : ''}${pc(r.g)}`}</td><td>{r.sn || '—'}</td><td>{r.sett ? N(r.sett) : '—'}</td></tr>)}
           <tr className="total"><td>Total</td>{V === 'month' && <td />}<td>{N(tT.n)}</td><td>{N(tT.g)}</td><td>{N(tT.c)}</td><td>{N(tT.c - tT.gs)}</td><td>{N(tT.gs)}</td><td>{N(tT.g - tT.c)}</td><td>{N(tT.rf)}</td><td>{pc(tT.g ? tT.c / tT.g : null, 2)}</td><td /><td>{N(tT.sn)}</td><td>{N(tT.st)}</td></tr>
         </tbody></table></div></div>
-      {imp && <ImportModal onClose={() => setImp(false)} onDone={(t) => { setImp(false); setToast(t); setTimeout(() => setToast(''), 9000); }} />}
+      {isAdmin && (() => { const up = rows.filter((r) => r.m >= '2026-04' && (r.n || r.sn)); return (
+        <div className="card section" id="uploaded">
+          <div className="rv2-h"><h2>Uploaded months</h2><span className="rv2-tag">replace or delete a month</span></div>
+          <div className="table-wrap"><table><thead><tr><th>Month</th><th>Razorpay payments No.</th><th>Gross collected</th><th>Settlements</th><th>Settled to bank</th><th /></tr></thead><tbody>
+            {up.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: 'left' }}>Nothing uploaded yet for April 2026 onwards</td></tr>}
+            {up.map((r) => <tr key={r.m}><td>{ml(r.m)}</td><td>{N(r.n)}</td><td>{N(r.gross)}</td><td>{N(r.sn)}</td><td>{N(r.sett)}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{del === r.m
+                ? <>Delete {ml(r.m)}? <button type="button" className="lk bad" disabled={dbusy} onClick={() => delMonth(r.m)}>{dbusy ? 'Deleting…' : 'Yes, delete'}</button> · <button type="button" className="lk" onClick={() => setDel('')}>Cancel</button></>
+                : <><button type="button" className="lk" onClick={() => setRepl(r.m)}>Replace report</button> · <button type="button" className="lk bad" onClick={() => setDel(r.m)}>Delete month</button></>}</td></tr>)}
+          </tbody></table></div>
+          <p className="muted" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Replace report removes that month&apos;s payments and settlements and loads the new file in their place. Delete month removes them, and the charges leave Expenses with them.</p>
+        </div>); })()}
+      {(imp || repl) && <ImportModal replace={repl} onClose={() => { setImp(false); setRepl(''); }} onDone={(t) => { setImp(false); setRepl(''); setToast(t); setTimeout(() => setToast(''), 9000); }} />}
       {toast && <div id="toast" className="on">{toast}</div>}
     </>
   );
@@ -168,15 +189,15 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
 
 type Rev = { file: { name: string; rows: number; payments: number; refunds: number; settlements: number; ignored: number }; months: { m: string; inScope: boolean; inHistory: boolean; payments: number; newPayments: number; gross: number; fee: number; gst: number; refunds: number; newSettlements: number; settled: number; inBank: number }[]; added: { payments: number; refunds: number; settlements: number }; skipped: { payments: number; settlements: number }; pending: { n: number; amount: number }; nothingNew?: boolean };
 
-function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (t: string) => void }) {
+function ImportModal({ replace, onClose, onDone }: { replace?: string; onClose: () => void; onDone: (t: string) => void }) {
   const router = useRouter();
-  const [fy, setFy] = useState(2026), [sc, setSc] = useState<'y' | 'q' | 'm'>('q'), [q, setQ] = useState(1), [mo, setMo] = useState('2026-04');
+  const [fy, setFy] = useState(replace ? fyOf(replace) : 2026), [sc, setSc] = useState<'y' | 'q' | 'm'>(replace ? 'm' : 'q'), [q, setQ] = useState(1), [mo, setMo] = useState(replace || '2026-04');
   const [file, setFile] = useState<File | null>(null), [rev, setRev] = useState<Rev | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   const ms = sc === 'y' ? fm(fy) : sc === 'q' ? fm(fy).slice((q - 1) * 3, q * 3) : [mo];
   const scope = `${fyl(fy)} · ${sc === 'y' ? 'Full year' : sc === 'q' ? `Q${q}` : ml(mo)}`;
   async function call(f: File, mode: 'review' | 'import') {
-    const fd = new FormData(); fd.append('file', f); fd.append('mode', mode); fd.append('scope', scope); fd.append('months', JSON.stringify(ms));
+    const fd = new FormData(); fd.append('file', f); fd.append('mode', mode); fd.append('scope', scope); fd.append('months', JSON.stringify(ms)); if (replace) fd.append('replace', replace);
     const r = await fetch('/api/razorpay/import', { method: 'POST', body: fd }); const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j as Rev & { importId?: number };
   }
@@ -188,20 +209,21 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (t: str
     if (!file) return; setBusy(true); setErr('');
     try {
       const j = await call(file, 'import'); router.refresh();
-      onDone(j.nothingNew ? 'Nothing new in this report: every payment and settlement was already there.' : `Imported ${j.file.name}: ${j.added.payments} payments and ${j.added.settlements} settlements added. Charges are in Expenses once, and settlements match the bank by UTR.`);
+      onDone(replace ? `${ml(replace)} replaced from ${j.file.name}: ${j.added.payments} payments and ${j.added.settlements} settlements loaded.` : j.nothingNew ? 'Nothing new in this report: every payment and settlement was already there.' : `Imported ${j.file.name}: ${j.added.payments} payments and ${j.added.settlements} settlements added. Charges are in Expenses once, and settlements match the bank by UTR.`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   }
   const T = (k: keyof Rev['months'][number]) => rev ? sum(rev.months, (x) => x[k] as number) : 0;
   return (
     <div className="ri-mo" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ri-md wide">
-        <h2>Import Razorpay report</h2>
-        <div className="rzsc">
+        <h2>{replace ? `Replace Razorpay report · ${ml(replace)}` : 'Import Razorpay report'}</h2>
+        {replace && <p className="muted" style={{ margin: '0 0 6px' }}>Everything saved for {ml(replace)} is removed and the rows for {ml(replace)} in this file are loaded in their place.</p>}
+        {!replace && <div className="rzsc">
           <label className="rv-sel on"><span>Year</span><select value={fy} onChange={(e) => { setFy(+e.target.value); setMo(fm(+e.target.value)[0]); setRev(null); setFile(null); }}>{[2025, 2026, 2027].map((y) => <option key={y} value={y}>{fyl(y)}</option>)}</select></label>
           <div className="rzseg l">{([['y', 'Full year'], ['q', 'Quarter'], ['m', 'Month']] as const).map(([k, t]) => <button key={k} type="button" className={sc === k ? 'on' : ''} onClick={() => { setSc(k); setRev(null); setFile(null); }}>{t}</button>)}</div>
           {sc === 'q' && <label className="rv-sel on"><span>Quarter</span><select value={q} onChange={(e) => { setQ(+e.target.value); setRev(null); setFile(null); }}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{`Q${n} · ${['Apr–Jun', 'Jul–Sep', 'Oct–Dec', 'Jan–Mar'][n - 1]}`}</option>)}</select></label>}
           {sc === 'm' && <label className="rv-sel on"><span>Month</span><select value={mo} onChange={(e) => { setMo(e.target.value); setRev(null); setFile(null); }}>{fm(fy).map((x) => <option key={x} value={x}>{ml(x)}</option>)}</select></label>}
-        </div>
+        </div>}
         <div className={`ri-dz ${rev ? 'ok' : ''}`} style={{ marginTop: 14 }}>
           <h3>Razorpay combined report</h3>
           <input ref={ref} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => pick(e.target.files?.[0] ?? null)} />
@@ -216,7 +238,7 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (t: str
             <tr className="total"><td>Total</td><td /><td>{N(T('newPayments'))}</td><td>{N(T('gross'))}</td><td>{N(T('fee'))}</td><td>{N(T('gst'))}</td><td>{N(T('newSettlements'))} · {N(T('settled'))}</td><td>{N(T('inBank'))}</td></tr></tbody></table></div>
           {(rev.skipped.payments > 0 || rev.pending.n > 0) && <div className="rzrule">{rev.skipped.payments > 0 && <>{rev.skipped.payments} payments were already in the system or in the history and are skipped. </>}{rev.pending.n > 0 && <>{rev.pending.n} settlements ({R(rev.pending.amount)}) are on payments but have no settlement row yet, so they stay pending until a later report.</>}</div>}
         </div>}
-        <div className="ri-mf"><span /><span><button type="button" className="btn ghost" onClick={onClose}>Cancel</button> <button type="button" className="btn" disabled={!rev || busy} onClick={go}>{busy && rev ? 'Importing…' : 'Import'}</button></span></div>
+        <div className="ri-mf"><span /><span><button type="button" className="btn ghost" onClick={onClose}>Cancel</button> <button type="button" className="btn" disabled={!rev || busy} onClick={go}>{busy && rev ? (replace ? 'Replacing…' : 'Importing…') : replace ? 'Replace month' : 'Import'}</button></span></div>
       </div>
     </div>
   );
