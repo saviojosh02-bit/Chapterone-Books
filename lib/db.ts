@@ -20,8 +20,8 @@ function make() {
 
   return postgres(url.toString(), {
     ssl: cfg.ssl,
-    max: supabasePooler ? 2 : process.env.VERCEL ? 6 : 10,
-    idle_timeout: supabasePooler ? 5 : 20,
+    max: supabasePooler ? 1 : process.env.VERCEL ? 6 : 10,
+    idle_timeout: supabasePooler ? 2 : 20,
     prepare: false, // compatible with pooled (pgbouncer) connections
     onnotice: () => {},
     types: {
