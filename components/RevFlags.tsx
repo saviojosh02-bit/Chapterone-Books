@@ -21,9 +21,7 @@ export async function RevFlags({ isAdmin }: { isAdmin: boolean }) {
     for (const e of ents) for (const b of ['accrual', 'cash']) if (!have.has(`${m}|${e.id}|${b}`)) miss.push(`${acctName(e)}: Zoho ${b} file`);
     if (miss.length) notes.push({ m, late: `${addMonths(m, 1)}-05` < todayIst, miss });
   }
-  if (!notes.length) {
-    return <div className="rzfl"><div className="fl blue"><i>i</i><div><b>All months are updated</b><span>{monthLabel(cur)} will need its Zoho invoice files once the month closes.</span></div></div></div>;
-  }
+  if (!notes.length) return null;
   const items: FlagItem[] = notes.map((n) => ({ key: n.m, label: monthLabel(n.m), title: 'Zoho files', detail: `Missing: ${n.miss.join('; ')}. ${isAdmin ? 'Use Import Invoice to upload them.' : 'An admin needs to upload them.'}`, red: n.late }));
   return <FlagSummary items={items} noun="Revenue" />;
 }

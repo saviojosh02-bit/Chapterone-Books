@@ -12,9 +12,7 @@ export function RzFlags({ st, where }: { st: RzStatus[]; where: 'razorpay' | 'ba
   // All pending months collapse into one banner; red once the 5th of the next month has passed, blue while inside the window.
   const pend = st.filter((x) => x.st !== 'ok');
   const cur = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
-  if (!pend.length) {
-    return <div className="rzfl"><div className="fl blue"><i>i</i><div><b>All months are updated</b><span>{ml(cur)} will need its Razorpay report and bank statement once the month closes.</span></div></div></div>;
-  }
+  if (!pend.length) return null;
   const items: FlagItem[] = pend.map((x) => {
     const base = { key: x.m, label: ml(x.m), red: x.late };
     if (x.st === 'rz') return { ...base, title: 'Razorpay report', detail: `Bank statement is in${x.bn ? ` (${x.bn} Razorpay credits, ₹${N(x.bAmt)})` : ''}; upload the Razorpay report to match.`, ...(where === 'bank' ? { href: '/razorpay', linkText: 'Open Razorpay' } : {}) };

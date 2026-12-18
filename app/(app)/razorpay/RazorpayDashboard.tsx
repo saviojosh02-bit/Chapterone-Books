@@ -75,9 +75,9 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
   const top5 = [...rows0].sort((a, b) => b.gross - a.gross).slice(0, 5);
   const last = [...full].filter((r) => r.mom != null).at(-1);
   const avgP = n ? g / n : 0;
-  const mk = (view: View) => groupRows(all, view);
+  const mk = (view: View) => groupRows(rows0, view);
   const tbl = groupRows(rows0, V);
-  const series = (view: View) => { const t = mk(view); return view === 'month' ? { cat: all.map((r) => `${mm(r.m)} '${r.m.slice(2, 4)}`), gr: all.map((r) => r.gross), se: all.map((r) => r.sett || null), n: all.map((r) => r.n), ap: all.map((r) => (r.n ? r.gross / r.n : 0)) } : { cat: t.map((x) => x.label.replace(' FY ', ' ')), gr: t.map((x) => x.gross), se: t.map((x) => x.sett || null), n: t.map((x) => x.n), ap: t.map((x) => (x.n ? x.gross / x.n : 0)) }; };
+  const series = (view: View) => { const t = mk(view); return view === 'month' ? { cat: rows0.map((r) => `${mm(r.m)} '${r.m.slice(2, 4)}`), gr: rows0.map((r) => r.gross), se: rows0.map((r) => r.sett || null), n: rows0.map((r) => r.n), ap: rows0.map((r) => (r.n ? r.gross / r.n : 0)) } : { cat: t.map((x) => x.label.replace(' FY ', ' ')), gr: t.map((x) => x.gross), se: t.map((x) => x.sett || null), n: t.map((x) => x.n), ap: t.map((x) => (x.n ? x.gross / x.n : 0)) }; };
   const s1 = series(c1), s2 = series(c2);
   type Pt = { g: string; n: React.ReactNode; p: number };
   const pts: Pt[] = [];
