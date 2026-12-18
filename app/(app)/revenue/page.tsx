@@ -5,6 +5,7 @@ import RevenueDashboard from './RevenueDashboard';
 import RevenueImport, { type Imp } from './RevenueImport';
 import { requireUser } from '@/lib/auth';
 import { RevFlags } from '@/components/RevFlags';
+import RevTabs from '@/components/RevTabs';
 
 export default async function Revenue({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -28,6 +29,7 @@ export default async function Revenue({ searchParams }: { searchParams: SP }) {
   if (!fyOptions.includes(fy)) fyOptions.push(fy);
   return (
     <>
+      <RevTabs active="billing" />
       <RevenueDashboard key={fy} fy={fy} fyOptions={fyOptions.sort()} entities={entities} bus={bus} rows={[...rows]} imports={imports.map((i) => ({ ...i, split: Object.fromEntries(Object.entries(i.split ?? {}).map(([k, v]) => [k, Number(v)])) }))} isAdmin={user.role === 'admin'} flags={<RevFlags isAdmin={user.role === 'admin'} />} />
       {user.role === 'admin' && <RevenueImport entities={entities} bus={bus} imports={imports.map((i) => ({ ...i, split: Object.fromEntries(Object.entries(i.split ?? {}).map(([k, v]) => [k, Number(v)])) }))} months={[...fyMonths(fy - 1), ...fyMonths(fy)]} defaultMonth={[...fyMonths(fy)].includes(currentMonth()) ? currentMonth() : `${fy}-04`} />}
     </>

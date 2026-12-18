@@ -66,6 +66,7 @@ function sync(){const out={maps:[],cards:[],pays:[],opts:NEWOPT.splice(0),notes:
   for(const p of PAY)if(serP(p)!==SNAP.p[p.id]){const o={id:p.id};PF.forEach(k=>o[k]=p[k]??null);o.bank=dbid(p.bank);out.pays.push(o)}
   if(!out.maps.length&&!out.cards.length&&!out.pays.length&&!out.opts.length&&!out.notes.length)return;snapshot();
   API.save(out).then(()=>{},err=>toast('Not saved: '+(err.message||'connection problem')+' — reload and try again'))}
+const DK=[['fee','Fee receipt (revenue)','#0F7A45'],['internal','Internal transfer (not revenue)','#6B7388'],['transfer','Other transfer (not revenue)','#6B7388'],['tax','Tax refund (not revenue)','#6B7388'],['interest','Interest (not revenue)','#6B7388'],['loan','Loan or capital (not revenue)','#6B7388'],['other','Other (not revenue)','#6B7388']],DKM=Object.fromEntries(DK.map(x=>[x[0],x])),isRz=b=>/razorpay/i.test(b.p||''),isDirect=b=>b.dep>0&&!isRz(b);
 const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,3000)};
 function sel(id,label,opts,val,on){return `<label class="sel ${on?'on':''}" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
 const monthOpts=[['','All months'],...MONTHS.map(m=>[m,ml(m)])];
@@ -115,7 +116,7 @@ const payPaid=p=>Math.min(p.net||0,payApp(p));
 const GST_BU='Chapterone Academy',GST_DEPT='Finance & Statutory Compliance',GST_CAT='GST';
 function lines(){const out=[];for(const l of rawLines()){const g=r2(+l.gst||0),a=+l.amt||0;if(g>0&&a>=g){out.push({...l,amt:r2(a-g),gst:0,sgst:g});out.push({...l,bu:GST_BU,dept:GST_DEPT,cat:GST_CAT,amt:g,gst:0,g:1,sb:l.bu,sd:l.dept,sc:l.cat})}else out.push({...l,gst:0,sgst:0})}return out}
 function rawLines(){const out=[];
-  for(const [id,a] of Object.entries(ALLOC)){const b=BANK[id-1],cm=mo(b.d);
+  for(const [id,a] of Object.entries(ALLOC)){if(a.cls==='dep')continue;const b=BANK[id-1],cm=mo(b.d);
     if(LN(a.cls))for(const l of a.lines){if(isMeta(l))continue;const bs={k:a.cls==='op'?'op':'non',cat:l.cat,am:l.am,cm,note:l.note||'',int:a.cls==='int',v:(l.note&&l.note.trim())||vendB(b)},amt=+l.amt||0,gs=+l.gst||0;if(l.bu===POOL){if(pSplitOk(l)){for(const x of l.split)out.push({...bs,bu:x.bu,dept:x.dept,amt:amt*(+x.pct)/100,gst:gs*(+x.pct)/100})}else out.push({...bs,bu:'Unassigned',dept:'Pool not split',amt,gst:gs})}else out.push({...bs,bu:l.bu,dept:l.dept,amt,gst:gs})}
     if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:p.net,t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
       for(const l of (a.xl||[]))out.push({k:a.xk==='non'?'non':'op',bu:l.bu,dept:l.dept,cat:l.cat,am:l.am,cm,amt:+l.amt||0});
@@ -148,11 +149,11 @@ function banking(){
   const parts=[...CLS.map(([k,n,c])=>({k,n,c,v:by(k)})),{k:'un',n:'Unmapped',c:'#DCE1EC',v:by('un')}];
   const mD=MONTHS.map(m=>{const r=BANK.filter(b=>mo(b.d)===m);return {m,dep:sum(r,b=>b.dep),wd:sum(r,b=>b.wd)}});
   let list=rows.filter(b=>S.dir==='all'||(S.dir==='wd'?b.wd:b.dep));
-  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
+  if(S.st==='un')list=list.filter(b=>(b.wd||isDirect(b))&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
   if(S.q){const q=S.q.toLowerCase();list=list.filter(b=>(b.p||'').toLowerCase().includes(q)||String(b.wd||b.dep).includes(q)||(b.ref||'').toLowerCase().includes(q))}
   list=list.slice().reverse();const per=40,pages=Math.max(1,Math.ceil(list.length/per));S.page=Math.min(S.page,pages-1);const pg=list.slice(S.page*per,S.page*per+per);
   const period=S.m?ml(S.m):bMonths.length?`${ml(bMonths[0])} – ${ml(bMonths[bMonths.length-1])}`:fyLabel(S.bfy);
-  const descr=(b,a)=>{if(!a)return '';if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
+  const descr=(b,a)=>{if(!a)return '';if(a.cls==='dep')return esc(a.note||'');if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
     if(a.cls==='pay')return a.pay.length?`${a.pay.length===1?esc(PAYX[a.pay[0]].name)+' · '+ml(PAYX[a.pay[0]].m):a.pay.length+' payslips'}${a.advx?` · +${W(a.advx.amt)} advance`:''}${a.xl&&a.xl.length?` · +${W(sum(a.xl,l=>+l.amt))} ${a.xk==='non'?'non-operating':'expense'}`:''}`:'<span class="neg">No payslip linked</span>';
     if(a.cls==='card')return a.stm?a.stm.map(x=>`${gName(x.grp)} · ${W2(x.amt)}`).join('<br>'):`${a.cards.length} card transactions · ${[...new Set(a.cards.map(i=>CARDX[i].grp.replace('YESBANK-','')))].join(', ')}${a.adj?` · <span class="muted">${a.adj>0?'+':'−'}${W2(Math.abs(a.adj))} difference</span>`:''}`;
     if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}`;return esc(a.note||'')};
@@ -214,6 +215,8 @@ function banking(){
       s.v.forEach((v,i)=>{o+=`<circle cx="${gx(i)}" cy="${gy(v)}" r="5" fill="#fff" stroke="${s.c}" stroke-width="2.5"><title>${cats[i]} · ${s.n}: ${W(v)}</title></circle>`})});
     mD.forEach((x,i)=>{const n=x.dep-x.wd;o+=`<text x="${gx(i)}" y="${Math.min(gy(x.dep),gy(x.wd))-12}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${n>=0?'#0F8A4F':'#C4332B'}">${n>=0?'+':'−'}${s2(Math.abs(Math.round(n)))}</text>`});
     return o+`</svg><div class="legend">${ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}<span class="muted">Label above each month = net movement</span></div>`})()}</div>
+  ${(()=>{const k5=(l,v,f)=>`<div class="kp"><div class="kl">${l}</div><div class="kn">${v}</div><div class="kf"><span class="kv">${f}</span></div></div>`,dr=rows.filter(b=>b.dep>0),rzs=sum(dr.filter(isRz),b=>b.dep),di=dr.filter(isDirect),fee=sum(di.filter(b=>ALLOC[b.id]&&ALLOC[b.id].dk==='fee'),b=>b.dep),non=sum(di.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls==='dep'&&ALLOC[b.id].dk!=='fee'),b=>b.dep),pend=sum(di.filter(b=>!ALLOC[b.id]),b=>b.dep),nP=di.filter(b=>!ALLOC[b.id]).length;
+    return `<div class="card pad" style="margin-top:14px"><div class="row" style="align-items:center"><b>Deposit mapping</b><span class="small muted">${period}</span></div><div class="kps" style="margin-top:10px">${k5('Total deposits',W(sum(dr,b=>b.dep)),dr.length+' credits')}${k5('Razorpay (auto-mapped)',W(rzs),'matched by UTR')}${k5('Direct fee receipts',W(fee),'revenue · shown in Cash flow')}${k5('Non-revenue',W(non),'transfers, refunds, interest…')}${k5('Still to classify',W(pend),nP?nP+' deposits · click a deposit to map':'all mapped')}</div></div>`})()}
   <div class="card pad" style="margin-top:14px" id="tables">
     <div class="tbar"><div class="seg">${[['all','All'],['dep','Deposits'],['wd','Withdrawals']].map(([k,l])=>`<button type="button" data-dir="${k}" class="${S.dir===k?'on':''}">${l}</button>`).join('')}</div>
       <label class="sel txt" for="f-q" style="background:#F6F8FC;margin-left:auto"><span>Search</span><input id="f-q" value="${esc(S.q)}" placeholder="Name, amount, ref…"></label></div>
@@ -221,7 +224,7 @@ function banking(){
     <div class="tw"><table><thead><tr><th>Date</th><th>Particulars</th><th class="num">Withdrawal</th><th class="num">Deposit</th><th class="num">Balance</th><th>Mapped as</th><th>Details</th><th>Accrual</th></tr></thead><tbody>
     ${pg.map(b=>{const a=ALLOC[b.id];return `<tr class="click" data-id="${b.id}"><td class="small">${fd(b.d)}</td><td class="part"><b>${esc(b.p)}</b><small>${esc(b.t)} · ${esc(b.ref)}</small></td>
       <td class="num">${W2(b.wd)}</td><td class="num pos">${W2(b.dep)}</td><td class="num small muted">${W(b.bal)}</td>
-      <td>${b.dep?'<span class="pill">Deposit</span>':a?`<span class="pill" style="background:${CL[a.cls].c}1F;color:${CL[a.cls].c}">${CL[a.cls].n}</span>`:`<span class="pill un">Unmapped</span>${isCardPay(b)?' <span class="pill card">looks like card bill</span>':''}`}</td>
+      <td>${b.dep?(isRz(b)?'<span class="pill" style="background:#EAF3FF;color:#0B3A8C">Razorpay · auto</span>':a&&a.cls==='dep'?`<span class="pill" style="background:${DKM[a.dk].c||DKM[a.dk][2]}1F;color:${DKM[a.dk][2]}">${DKM[a.dk][1].replace(/ \(.*\)/,'')}</span>`:'<span class="pill un">Unmapped</span>'):a?`<span class="pill" style="background:${CL[a.cls].c}1F;color:${CL[a.cls].c}">${CL[a.cls].n}</span>`:`<span class="pill un">Unmapped</span>${isCardPay(b)?' <span class="pill card">looks like card bill</span>':''}`}</td>
       <td class="small">${descr(b,a)}</td><td class="small">${a?accLabel(a):''}</td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No transactions match these filters.</td></tr>'}
     </tbody></table></div>
     <div class="pager">${list.length} transactions · page ${S.page+1} of ${pages} <button class="btn sm ghost" type="button" data-pg="-1" ${S.page?'':'disabled'}>‹</button><button class="btn sm ghost" type="button" data-pg="1" ${S.page<pages-1?'':'disabled'}>›</button></div>
@@ -235,10 +238,18 @@ function allocTag(b,a){if(!a||b.dep)return '';let al=null;
   else return '<div class="alc ok">✓ Fully allocated</div>';
   const d=r2(b.wd-al);if(a.cls==='pay'&&d<=-1)return `<div class="alc adv">${W2(-d)} less than the payslip · advance recovered</div>`;return Math.abs(d)<(a.cls==='card'?TOL:1)?'<div class="alc ok">✓ Fully allocated</div>':`<div class="alc bad">${d>0?W2(d)+' not allocated':W2(-d)+' over-allocated'}</div>`}
 // ---------- the one mapping drawer: opened from Banking, Card or Payroll ----------
+function depDrawer(id){const b=BANK[id-1],cur=ALLOC[id];let k=cur&&cur.cls==='dep'?cur.dk:'',note=cur&&cur.cls==='dep'?cur.note||'':'';
+  const draw=()=>{$('dbody').innerHTML=`<div class="lbl">What is this deposit?</div><div class="pick">${DK.map(x=>`<button type="button" class="${k===x[0]?'on':''}" data-dk="${x[0]}"><b><span class="dot" style="background:${x[2]}"></span>${x[1]}</b><small>${x[0]==='fee'?'Counts as revenue cash and appears in Direct fee receipts on Revenue · Cash flow':'Not revenue, stays out of Direct fee receipts'}</small></button>`).join('')}</div><div class="lbl">Remarks</div><textarea id="note" placeholder="Who paid, what for">${esc(note)}</textarea>`;
+    $('dfoot').innerHTML=`${cur?'<button class="btn ghost" type="button" data-clear style="border-color:var(--bad);color:var(--bad)">Unmap</button>':''}<span style="flex:1"></span><button class="btn" type="button" data-save ${k?'':'disabled'}>Save</button>`};
+  openDrawer(`Map deposit · ${W2(b.dep)}`,`${fd(b.d)} · ${esc((b.p||'').slice(0,70))}`,draw);
+  const D=$('drawer');D.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+    if(d.dk){note=($('note')||{}).value||note;k=d.dk;draw()}
+    else if('save' in d&&k){note=($('note')||{}).value||'';ALLOC[id]={cls:'dep',dk:k,note};closeDrawer();render();toast('Saved · '+DKM[k][1])}
+    else if('clear' in d){delete ALLOC[id];closeDrawer();render();toast('Mapping removed')}}}
 function nextUnmapped(after){const u=BANK.filter(b=>b.wd&&!ALLOC[b.id]&&(!S.m||mo(b.d)===S.m));return u.find(b=>b.id>after)||u[0]}
 function mapDrawer(id){
   if(ALLOC[id]&&ALLOC[id].stm)return reconDrawer(id);
-  const b=BANK[id-1];if(!b.wd){toast('Deposits are not mapped to expenses');return}
+  const b=BANK[id-1];if(!b.wd){if(isRz(b)){toast('Razorpay settlements are mapped automatically by UTR');return}return depDrawer(id)}
   const cur=ALLOC[id];
   const a=cur?JSON.parse(JSON.stringify(cur)):{cls:isCardPay(b)?'card':'',lines:[{bu:'Chapterone Academy',dept:'',cat:'',am:mo(b.d),amt:b.wd}],pay:[],cards:[],sid:'',advx:null,note:''};a.pamt=a.pamt||{};
   if(cur&&cur.cls==='int')a.purpose=cur.purpose||'';
@@ -707,12 +718,12 @@ function bankingPro(){
   const mrow=(c,l,v,s)=>`<tr><td><i class="bp-dot" style="background:${c}"></i>${l}</td><td class="num"><b>${v}</b>${s?`<small>${s}</small>`:''}</td></tr>`;
   // transactions
   let list=rows.filter(b=>S.dir==='all'||(S.dir==='wd'?b.wd:b.dep));
-  if(S.st==='un')list=list.filter(b=>b.wd&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
+  if(S.st==='un')list=list.filter(b=>(b.wd||isDirect(b))&&!ALLOC[b.id]);else if(S.st==='mapped')list=list.filter(b=>ALLOC[b.id]);else if(S.st!=='all')list=list.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls===S.st);
   if(S.q){const q=S.q.toLowerCase();list=list.filter(b=>(b.p||'').toLowerCase().includes(q)||String(b.wd||b.dep).includes(q)||(b.ref||'').toLowerCase().includes(q))}
   list=list.slice();const so=S.sort||'new';if(so==='new')list.reverse();else if(so==='hi')list.sort((a,b)=>(b.wd||b.dep)-(a.wd||a.dep));else if(so==='lo')list.sort((a,b)=>(a.wd||a.dep)-(b.wd||b.dep));
   S._del={kind:'bank',ids:list.map(b=>b.dbid),n:list.length,mapped:list.filter(b=>ALLOC[b.id]).length};
   const per=20,pages=Math.max(1,Math.ceil(list.length/per));S.page=Math.min(S.page,pages-1);const pg=list.slice(S.page*per,S.page*per+per);
-  const descr=(b,a)=>{if(!a)return '';if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
+  const descr=(b,a)=>{if(!a)return '';if(a.cls==='dep')return esc(a.note||'');if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
     if(a.cls==='pay')return a.pay.length?`${a.pay.length===1?esc(PAYX[a.pay[0]].name)+' · '+ml(PAYX[a.pay[0]].m):a.pay.length+' payslips'}${a.advx?` · +${W(a.advx.amt)} advance`:''}${a.xl&&a.xl.length?` · +${W(sum(a.xl,l=>+l.amt))} ${a.xk==='non'?'non-operating':'expense'}`:''}`:'<span class="neg">No payslip linked</span>';
     if(a.cls==='card')return a.stm?a.stm.map(x=>`${gName(x.grp)} · ${W2(x.amt)}`).join('<br>'):`${a.cards.length} card transactions · ${[...new Set(a.cards.map(i=>CARDX[i].grp.replace('YESBANK-','')))].join(', ')}${a.adj?` · <span class="muted">${a.adj>0?'+':'−'}${W2(Math.abs(a.adj))} difference</span>`:''}`;
     if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}`;return esc(a.note||'')};
@@ -734,13 +745,15 @@ function bankingPro(){
     <div class="sec6r">${V6.legend([{n:'Deposits',c:'#2B4BB8',v:W(dep),d:cM&&pM?V6.delta(cM.dep,pM.dep,1):''},{n:'Withdrawals',c:'#B8BEC9',v:W(wd),d:cM&&pM?V6.delta(cM.wd,pM.wd,0):''}])}<span class="tag6">${fyLabel(S.bfy)}</span></div>
     ${V6.chart(bMonths.map(mm),{n:'Deposits',c:'#2B4BB8',v:M.map(x=>x.dep)},{n:'Withdrawals',c:'#B8BEC9',v:M.map(x=>x.wd)},cnt)}</div>
   ${remarks('bank')}
+  ${(()=>{const dr=rows.filter(b=>b.dep>0),di=dr.filter(isDirect),rzs=sum(dr.filter(isRz),b=>b.dep),fee=sum(di.filter(b=>ALLOC[b.id]&&ALLOC[b.id].dk==='fee'),b=>b.dep),non=sum(di.filter(b=>ALLOC[b.id]&&ALLOC[b.id].cls==='dep'&&ALLOC[b.id].dk!=='fee'),b=>b.dep),un=di.filter(b=>!ALLOC[b.id]),pend=sum(un,b=>b.dep);
+    return `<div class="sec6"><div class="sec6h"><h2>Deposit mapping</h2><span class="tag6">${S.m?ml(S.m):fyLabel(S.bfy)}</span></div><div class="tl6" style="grid-template-columns:repeat(5,minmax(0,1fr))">${V6.tile('Total deposits',W(sum(dr,b=>b.dep)),'','')}${V6.tile('Razorpay (auto-mapped)',W(rzs),'','')}${V6.tile('Direct fee receipts',W(fee),'','')}${V6.tile('Non-revenue',W(non),'','')}${V6.tile('Still to classify',W(pend),'',un.length?`<button class="b6 ghost" type="button" data-st="un" style="margin-top:6px">${un.length} to map</button>`:'all mapped')}</div></div>`})()}
   <div class="sec6" id="tables"><div class="sec6h"><h2>Transactions</h2><div class="sec6t"><div class="sg6">${[['all','All'],['dep','Deposits'],['wd','Withdrawals']].map(([k,l])=>`<button type="button" data-dir="${k}" class="${S.dir===k?'on':''}">${l}${k==='wd'&&nUn?`<span class="bd6" data-unm="1" title="${nUn} withdrawals not mapped yet — click to show them">${nUn}</span>`:''}</button>`).join('')}</div>
       <label class="sel" for="f-st"><span>Status</span><select id="f-st">${stOpts.map(([k,l])=>`<option value="${k}"${S.st===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
       ${(()=>{const pg=poolGroups().filter(g=>!g.done);return pg.length?`<button class="b6 amb" type="button" data-pool="${esc(pg[0].key)}">Shared pool · ${pg.length} to split</button>`:''})()}<label class="sel" for="f-sort"><span>Sort</span><select id="f-sort">${[['new','Newest first'],['old','Oldest first'],['hi','Amount: high to low'],['lo','Amount: low to high']].map(([k,l])=>`<option value="${k}"${(S.sort||'new')===k?' selected':''}>${l}</option>`).join('')}</select></label>
       <label class="sel txt" for="f-q"><span>Search</span><input id="f-q" value="${esc(S.q)}" placeholder="Name, amount, ref…"></label>${list.length?`<button class="b6 ghost" type="button" data-delshown style="color:#B42318">Delete ${list.length} shown</button>`:''}</div></div>
     <div class="tw"><table class="tb6"><thead><tr><th>Payee / source</th><th>Mode</th><th>Status</th><th>Mapping</th><th>Date</th><th class="num">Amount</th></tr></thead><tbody>
     ${pg.map(b=>{const a=ALLOC[b.id];return `<tr class="click" data-id="${b.id}"><td><div class="who6">${flagBtn('bank',b.id)}${V6.av(V6.payee(b))}<div><b>${esc(V6.payee(b))}</b><small>${esc(b.ref)} · ${esc((b.p||'').slice(0,20))}</small></div></div></td><td><span class="md6">${esc(b.t.trim())}</span></td>
-      <td>${b.dep?'<span class="st6 in">Deposit</span>':a?`<span class="st6" style="background:${CL[a.cls].c}1A;color:${CL[a.cls].c}">${CL[a.cls].n}</span>`:`<span class="st6 un">Unmapped</span>${isCardPay(b)?' <span class="st6 cd">card bill?</span>':''}`}</td>
+      <td>${b.dep?(isRz(b)?'<span class="st6 in">Razorpay · auto</span>':a&&a.cls==='dep'?`<span class="st6" style="background:${DKM[a.dk][2]}1A;color:${DKM[a.dk][2]}">${DKM[a.dk][1].replace(/ \(.*\)/,'')}</span>`:'<span class="st6 un">Unmapped</span>'):a?`<span class="st6" style="background:${CL[a.cls].c}1A;color:${CL[a.cls].c}">${CL[a.cls].n}</span>`:`<span class="st6 un">Unmapped</span>${isCardPay(b)?' <span class="st6 cd">card bill?</span>':''}`}</td>
       <td class="small">${descr(b,a)}${a?`<div class="muted">${accLabel(a)}</div>${allocTag(b,a)}`:''}</td><td class="small nowrap">${fd(b.d)} ${b.d.slice(2,4)}</td><td class="num"><b class="${b.dep?'in6':''}">${b.dep?'+'+W2(b.dep):'−'+W2(b.wd)}</b></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">No transactions match these filters.</td></tr>'}
     </tbody></table></div>
     <div class="pg6"><span>${list.length} transactions · page ${S.page+1} of ${pages}</span><button class="b6 ghost sm" type="button" data-pg="-1" ${S.page?'':'disabled'}>‹</button><button class="b6 ghost sm" type="button" data-pg="1" ${S.page<pages-1?'':'disabled'}>›</button></div></div>

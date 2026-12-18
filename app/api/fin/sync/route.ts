@@ -5,7 +5,8 @@ import { apiUser, audit, handler, HttpError } from '@/lib/auth';
 type MapIn = { bank: number; map: Record<string, unknown> | null };
 type CardIn = { id: string; bu?: string; dept?: string; cat?: string; am?: string; paid?: number | null; note?: string; gst?: number; split?: { bu: string; dept: string; pct: number }[] | null };
 type PayIn = { id: string; bank?: number | null } & Record<string, unknown>;
-const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int']);
+const CLS = new Set(['op', 'pay', 'card', 'adv', 'non', 'int', 'dep']);
+const DK = new Set(['fee', 'internal', 'transfer', 'tax', 'interest', 'loan', 'other']);
 
 /** Saves what changed in the workspace: withdrawal mappings, card transaction mappings, payslip edits. */
 export const POST = handler(async (req) => {
@@ -16,6 +17,7 @@ export const POST = handler(async (req) => {
   for (const m of maps) {
     if (!Number.isInteger(m.bank)) throw new HttpError(400, 'Bad bank transaction');
     if (m.map && !CLS.has(String(m.map.cls))) throw new HttpError(400, 'Unknown mapping type');
+    if (m.map && m.map.cls === 'dep' && !DK.has(String(m.map.dk))) throw new HttpError(400, 'Unknown deposit type');
   }
   await sql.begin(async (tx) => {
     for (const m of maps) {
