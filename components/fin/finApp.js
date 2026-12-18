@@ -137,7 +137,9 @@ function rawLines(){const out=[];
     if(r&&T.t>0){for(const x of r.rows){if(!(+x.amt))continue;const sh=F*(+x.amt)/T.t;out.push({k:'op',bu:x.bu||'Unassigned',dept:x.dept||'Not mapped',cat:META_CAT,am:null,cm:m,amt:sh,gst:sh*T.g/T.t,note:'Facebook wallet',v:'Meta',cashOnly:1})}}
     else out.push({k:'op',bu:'Unassigned',dept:'Meta spend not entered',cat:META_CAT,am:null,cm:m,amt:F,gst:0,note:'Facebook wallet',v:'Meta',cashOnly:1})}
   // Razorpay charges are deducted from each settlement, so the bank never shows them: booked once, from the Razorpay report (fee incl. GST; lines() splits the GST out).
-  for(const x of RZ){if(!(+x.fee))continue;out.push({k:'op',bu:'Chapterone Academy',dept:'Finance & Statutory Compliance',cat:'Payment Gateway Fees',am:x.m,cm:x.m,amt:+x.fee,gst:+x.gst||0,note:'Razorpay · deducted at source',v:'Razorpay'})}
+  // Razorpay charges are deducted at source. The total (fee incl. GST) is booked once a month, in two parts:
+  // the gateway fee excl. GST as "Razorpay Charges" and the GST on it as "Razorpay GST", both Chapterone Academy · Finance.
+  for(const x of RZ){const tot=+x.fee||0;if(!tot)continue;const g=r2(+x.gst||0),f=r2(tot-g),b={k:'op',bu:'Chapterone Academy',dept:'Finance & Statutory Compliance',am:x.m,cm:x.m,gst:0,note:'Razorpay · deducted at source',v:'Razorpay'};if(f>0)out.push({...b,cat:'Razorpay Charges',amt:f});if(g>0)out.push({...b,cat:'Razorpay GST',amt:g})}
   return out}
 
 // ================= BANKING =================
