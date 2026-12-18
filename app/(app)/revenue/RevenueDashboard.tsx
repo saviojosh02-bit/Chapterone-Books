@@ -36,7 +36,7 @@ const nice = (x: number) => { const p = Math.pow(10, Math.floor(Math.log10(x))),
 const rate = (a: Agg) => (a.inv && a.cash != null ? a.cash / a.inv : null);
 const Cell = ({ v }: { v: number | null }) => (v == null ? <span className="muted">Not entered</span> : <>{W0(v)}</>);
 
-export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, imports, isAdmin }: { fy: number; fyOptions: number[]; entities: Ent[]; bus: Bu[]; rows: Row[]; imports: Imp[]; isAdmin: boolean }) {
+export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, imports, isAdmin, flags }: { flags?: React.ReactNode; fy: number; fyOptions: number[]; entities: Ent[]; bus: Bu[]; rows: Row[]; imports: Imp[]; isAdmin: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState(0);
   const [m, setM] = useState('');
@@ -119,6 +119,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, i
           {(q || m || v || ent) ? <button type="button" className="rv-reset" onClick={() => { setQ(0); setM(''); setV(0); setEnt(0); }}>Clear filters</button> : null}
         </div>
       </div>
+      {flags}
 
       {t.inv == null && t.cash == null && (
         <div className="rv2-empty">No revenue entered for {pshort}{vname ? ` · ${vname}` : ''} yet.{isAdmin && <button type="button" onClick={() => openImport()}>＋ Import Invoice</button>}</div>
