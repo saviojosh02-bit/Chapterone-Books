@@ -64,7 +64,7 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
   }), [rows, cur]);
   const fys = [...new Set(all.map((r) => r.f))];
   const [per, setPer] = useState(rows.some((r) => fyOf(r.m) === fyOf(cur)) ? String(fyOf(cur)) : 'all'), [mon, setMon] = useState('all'), [V, setV] = useState<View>('month'), [c1, setC1] = useState<View>('month'), [c2, setC2] = useState<View>('month');
-  const [imp, setImp] = useState(false), [toast, setToast] = useState(''), [repl, setRepl] = useState(''), [del, setDel] = useState(''), [dbusy, setDbusy] = useState(false);
+  const [imp, setImp] = useState(false), [toast, setToast] = useState(''), [repl, setRepl] = useState(''), [del, setDel] = useState(''), [dbusy, setDbusy] = useState(false), [mg, setMg] = useState(false);
   const router = useRouter();
   async function delMonth(m: string) {
     setDbusy(true);
@@ -171,15 +171,15 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
         </tbody></table></div></div>
       {isAdmin && (() => { const up = rows.filter((r) => r.m >= '2026-04' && (r.n || r.sn)); return (
         <div className="card section" id="uploaded">
-          <div className="rv2-h"><h2>Uploaded months</h2><span className="rv2-tag">replace or delete a month</span></div>
-          <div className="table-wrap"><table><thead><tr><th>Month</th><th>Razorpay payments No.</th><th>Gross collected</th><th>Settlements</th><th>Settled to bank</th><th /></tr></thead><tbody>
+          <div className="rv2-h"><h2>Uploaded months</h2><span className="rv2-tag">replace or delete a month</span><button type="button" className="rzmg" aria-expanded={mg} onClick={() => setMg(!mg)}>{mg ? '▾ Hide' : '▸ Show'}</button></div>
+          {mg && <><div className="table-wrap"><table><thead><tr><th>Month</th><th>Razorpay payments No.</th><th>Gross collected</th><th>Settlements</th><th>Settled to bank</th><th /></tr></thead><tbody>
             {up.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: 'left' }}>Nothing uploaded yet for April 2026 onwards</td></tr>}
             {up.map((r) => <tr key={r.m}><td>{ml(r.m)}</td><td>{N(r.n)}</td><td>{N(r.gross)}</td><td>{N(r.sn)}</td><td>{N(r.sett)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{del === r.m
                 ? <>Delete {ml(r.m)}? <button type="button" className="lk bad" disabled={dbusy} onClick={() => delMonth(r.m)}>{dbusy ? 'Deleting…' : 'Yes, delete'}</button> · <button type="button" className="lk" onClick={() => setDel('')}>Cancel</button></>
                 : <><button type="button" className="lk" onClick={() => setRepl(r.m)}>Replace report</button> · <button type="button" className="lk bad" onClick={() => setDel(r.m)}>Delete month</button></>}</td></tr>)}
           </tbody></table></div>
-          <p className="muted" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Replace report removes that month&apos;s payments and settlements and loads the new file in their place. Delete month removes them, and the charges leave Expenses with them.</p>
+          <p className="muted" style={{ margin: '10px 0 0', fontSize: 12.5 }}>Replace report removes that month&apos;s payments and settlements and loads the new file in their place. Delete month removes them, and the charges leave Expenses with them.</p></>}
         </div>); })()}
       {(imp || repl) && <ImportModal replace={repl} onClose={() => { setImp(false); setRepl(''); }} onDone={(t) => { setImp(false); setRepl(''); setToast(t); setTimeout(() => setToast(''), 9000); }} />}
       {toast && <div id="toast" className="on">{toast}</div>}

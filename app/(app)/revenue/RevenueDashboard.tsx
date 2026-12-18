@@ -39,6 +39,7 @@ const Cell = ({ v }: { v: number | null }) => (v == null ? <span className="mute
 export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, imports, isAdmin, flags }: { flags?: React.ReactNode; fy: number; fyOptions: number[]; entities: Ent[]; bus: Bu[]; rows: Row[]; imports: Imp[]; isAdmin: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState(0);
+  const [mgmt, setMgmt] = useState(false); // Edit split / Replace files / Delete are shown only when expanded
   const [m, setM] = useState('');
   const [v, setV] = useState(0); // 0 = all verticals, otherwise business unit id
   const [ent, setEnt] = useState(0); // 0 = both entities
@@ -225,19 +226,19 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, i
           <button type="button" className={tab === 'quarter' ? 'on' : ''} onClick={() => setTab('quarter')}>Quarter-wise</button>
           <button type="button" className={tab === 'fy' ? 'on' : ''} onClick={() => setTab('fy')}>FY-wise</button>
           <button type="button" className={tab === 'bu' ? 'on' : ''} onClick={() => setTab('bu')}>Business Unit</button>
-        </div>{tab === 'month' && <span className="muted small" style={{ marginLeft: 'auto' }}>Click a month to filter the dashboard</span>}</div>
+        </div>{tab === 'month' && <span className="muted small" style={{ marginLeft: 'auto' }}>Click a month to filter the dashboard</span>}{isAdmin && tab === 'month' && <button type="button" className="rzmg" aria-expanded={mgmt} onClick={() => setMgmt(!mgmt)}>{mgmt ? '▾ Hide manage options' : '▸ Manage uploaded months'}</button>}</div>
         <div className="table-wrap rv2-table"><table>
           {tab === 'month' && <>
-            <thead><tr><th>Month</th>{E.map((e) => <Fragment key={e}><th className="num">{acctName(entOf(e))}<br />Accrual</th><th className="num">{acctName(entOf(e))}<br />Cash</th></Fragment>)}<th className="num">Total accrual</th><th className="num">Total cash</th><th className="num">Collection rate</th>{isAdmin && <th>Manage</th>}</tr></thead>
+            <thead><tr><th>Month</th>{E.map((e) => <Fragment key={e}><th className="num">{acctName(entOf(e))}<br />Accrual</th><th className="num">{acctName(entOf(e))}<br />Cash</th></Fragment>)}<th className="num">Total accrual</th><th className="num">Total cash</th><th className="num">Collection rate</th>{isAdmin && mgmt && <th>Manage</th>}</tr></thead>
             <tbody>
               {tableMonths.map((mo) => { const a = agg([mo]); const mg = groups.filter((g) => g.m === mo && [g.a, g.c].some((x) => x && tallied(x))); return (
                 <tr key={mo} className={mo === m ? 'rv-cur' : ''}><td><a href="#" onClick={(e) => { e.preventDefault(); pickMonth(mo); }}>{ml(mo)}</a></td>
                   {E.map((e) => { const x = agg([mo], [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
                   <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td>
-                  {isAdmin && <td>{mg.map((g) => <div key={g.e} style={{ whiteSpace: 'nowrap' }}>{acctName(entOf(g.e))} · <button type="button" className="lk" onClick={() => openImport({ mode: 'split', e: g.e, m: mo })}>Edit split</button> · <button type="button" className="lk" onClick={() => openImport({ mode: 'replace', e: g.e, m: mo })}>Replace files</button> · <button type="button" className="lk bad" onClick={() => openImport({ mode: 'delete', e: g.e, m: mo })}>Delete</button></div>)}</td>}</tr>); })}
+                  {isAdmin && mgmt && <td>{mg.map((g) => <div key={g.e} style={{ whiteSpace: 'nowrap' }}>{acctName(entOf(g.e))} · <button type="button" className="lk" onClick={() => openImport({ mode: 'split', e: g.e, m: mo })}>Edit split</button> · <button type="button" className="lk" onClick={() => openImport({ mode: 'replace', e: g.e, m: mo })}>Replace files</button> · <button type="button" className="lk bad" onClick={() => openImport({ mode: 'delete', e: g.e, m: mo })}>Delete</button></div>)}</td>}</tr>); })}
               <tr className="total"><td>{tableMonths.length === 12 ? fyl(fy) : `Q${all.indexOf(tableMonths[0]) / 3 + 1} total`}</td>
                 {E.map((e) => { const x = agg(tableMonths, [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
-                <td className="num"><Cell v={tt.inv} /></td><td className="num"><Cell v={tt.cash} /></td><td className="num">{pct(rate(tt))}</td>{isAdmin && <td />}</tr>
+                <td className="num"><Cell v={tt.inv} /></td><td className="num"><Cell v={tt.cash} /></td><td className="num">{pct(rate(tt))}</td>{isAdmin && mgmt && <td />}</tr>
             </tbody></>}
           {(tab === 'quarter' || tab === 'fy') && <>
             <thead><tr><th>{tab === 'quarter' ? 'Quarter' : 'FY'}</th>{E.map((e) => <Fragment key={e}><th className="num">{acctName(entOf(e))}<br />Accrual</th><th className="num">{acctName(entOf(e))}<br />Cash</th></Fragment>)}<th className="num">Total accrual</th><th className="num">Total cash</th><th className="num">Collection rate</th></tr></thead>
