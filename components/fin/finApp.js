@@ -288,7 +288,7 @@ function mapDrawer(id){
       <input class="srch" id="pq" placeholder="Search employee name or staff ID" value="${esc(pq)}">
       <div class="small muted" style="margin-top:6px">${q?'Payslips matching your search:':pe?`Payslips in the payroll register for “${esc(pe)}” (the name on the bank line):`:'Search by employee name'}</div>
       ${cand.map(p=>{const pa=payApp(p,id);return `<button type="button" class="match" data-pay="${p.id}"><span class="pill">${p.sid}</span><span style="flex:1">${esc(p.name)} · ${ml(p.m)} payroll${pa>=1?` · part paid ${W2(pa)} already`:''}</span><b>${W2(payBal(p,id))}</b>${pa>=1?'<span class="small muted" style="margin-left:6px">balance</span>':''}</button>`}).join('')}
-      ${cand.length?'':`<div class="notreg"><b>Not found in the payroll register.</b> ${q?'No payslip matches that search.':`No employee in the register matches “${esc(pe)}”.`} A payment can only be marked as payroll when the person's payslip is in the register — add it to the payroll register and import the register again, then come back to this payment.<div style="margin-top:8px"><button type="button" class="btn sm ghost" data-impreg="1">Import payroll register</button></div></div>`}
+      ${cand.length?'':`<div class="notreg"><b>Not found in the payroll register.</b> ${q?'No payslip matches that search.':`No employee in the register matches “${esc(pe)}”.`} A payment can only be marked as payroll when the person's payslip is in the register — upload the register in the People workspace (Payroll), then come back to this payment.<div style="margin-top:8px"><a class="btn sm ghost" href="/payroll?import=1">Open People · Payroll</a></div></div>`}
       <div class="sumbar"><span>Payment <b>${W2(b.wd)}</b></span><span>Applied to payslips <b>${W2(tot)}</b></span><span class="${Math.abs(diff)<1?'ok-b':'bad-b'}">${Math.abs(diff)<1?'✓ Matches':diff>0?W2(diff)+' paid on top of the payslips':W2(-diff)+' more applied than this payment — reduce an amount above'}</span></div>
       ${xamt?`<div class="lbl">${W2(xamt)} was paid on top of the payslips. What is it?</div><div class="pick">${[['op','Operating expense','Bonus, reimbursement, a bill paid together with salary. Split it.'],['non','Non-operating expense','Not running cost. Split it.'],['adv','Salary advance','Recovered later from payslips.']].map(([k,n,d])=>`<button type="button" data-xk="${k}" class="${a.xk===k?'on':''}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
         ${a.xk==='op'||a.xk==='non'?`<div class="lbl">Split the ${W2(xamt)}</div>${lineTable('x',xamt)}`:''}
@@ -332,7 +332,7 @@ function mapDrawer(id){
     if(d.cls){a.cls=d.cls;if(a.cls==='pay')payAuto();if(a.cls==='int'){a.lines.forEach(l=>{if(!l.cat)l.cat='Internal transfer'})}draw()}
     else if(d.xk){a.xk=d.xk;if(d.xk!=='adv'){a.xl=a.xl&&a.xl.length?a.xl:[defLine()];syncX()}draw()}
     else if(d.purpose){a.purpose=d.purpose;draw()}
-    else if(d.impreg){closeDrawer();importDrawer('payroll')}
+    
     else if(d.recon){reconDrawer(id)}
     else if(d.add){const ar=arrOf(d.add),f=ar[0]||defLine();ar.push({bu:f.bu,dept:f.dept,cat:f.cat,am:f.am,amt:r2(totOf(d.add)-sum(ar,l=>+l.amt||0))});draw()}
     else if(d.rm){const [k,i]=d.rm.split(':');arrOf(k).splice(+i,1);if(k==='x'&&a.xl.length===1)a.xl[0].amt=extraAmt();draw()}
@@ -555,7 +555,7 @@ function payroll(){
   const pages=Math.max(1,Math.ceil(rows.length/20));S.ppage=Math.min(S.ppage||0,pages-1);const pgr=rows.slice(S.ppage*20,S.ppage*20+20);S._del={kind:'pay',ids:rows.map(p=>p.id),n:rows.length,mapped:rows.filter(p=>p.bank).length};
   return V6.shell(`
   ${V6.head('Payroll',`<span class="live6"><i></i>Register as uploaded · ${fyAll.length} payslips</span><span>${hist?'FY 2025-26 · historical register':'FY 2026-27 · linked to bank'}</span><span>${period}</span>`,
-    `${V6.seg([['FY26-27','FY 2026-27'],['FY25-26','FY 2025-26']],'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
+    `${V6.seg([['FY26-27','FY 2026-27'],['FY25-26','FY 2025-26']],'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div><button class="b6" type="button" data-act="importpay">＋ Import payroll register</button>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
   ${hist?'<div class="note6">FY 2025-26 is kept as the historical register. Linking to the bank starts from April 2026.</div>':''}
   <div class="tl6">
     ${V6.tile('Gross pay',W(gross),cm&&pv?V6.delta(cm.g,pv.g,0):'',`${all.length} payslips · ${new Set(all.map(p=>p.sid)).size} people`)}
@@ -832,7 +832,7 @@ $('drawer').addEventListener('click',e=>{const t=e.target.closest('[data-delone]
   delDrawer({kind:k,ids:[k==='bank'?dbid(+id):id],n:1,mapped:ok?1:0})});
 const IMPFMT={bank:'Federal Bank statement · Excel (.xlsx) with Date, Particulars, Withdrawals, Deposits and Balance columns',card:'YES Bank credit card statement · Excel (.xlsx) with Date, Transaction Details and Amount columns',payroll:'Payroll register · Excel (.xlsx) with Staff ID, Employee Name, Master Status, Work Type, Role, Business Unit, Final Gross Pay, TDS %, TDS Amount, Retention %, Retention Amount, Retention Cash Treatment, Employee PF, Employer PF, Professional Tax, Welfare/LWF, Other Deductions, Salary Hold, Retention Release, Exit/FnF Adjustment, Net Payable, Approval Status, Payment Status, Standard Pay Date, Actual Pay Date, Employer Cost / CTC'};
 function importDrawer(kind){let k=kind==='card'?'card':kind==='payroll'?'payroll':'bank',fname='';
-  const KINDS=[['bank','Federal Bank statement'],['card','Credit card statement'],['payroll','Payroll register']];
+  const KINDS=k==='payroll'?[['payroll','Payroll register']]:[['bank','Federal Bank statement'],['card','Credit card statement']];
   const KN={bank:'Bank statement',card:'Card statement',payroll:'Payroll register'};
   const draw=()=>{$('dbody').innerHTML=`<div class="pick">${KINDS.map(([v,l])=>`<button type="button" data-kind="${v}" class="${k===v?'on':''}"><b>${l}</b></button>`).join('')}</div>
   <div class="lbl">Choose the file</div>
@@ -860,7 +860,7 @@ $('main').addEventListener('click',e=>{const t=e.target.closest('[data-id],[data
   else if(d.bside)S.bside=d.bside;else if(d.eside)S.eside=d.eside;else if(d.palloc)S.palloc=d.palloc;else if(d.pfy){S.pfy=d.pfy;S.pm='';S.ppage=0}else if(d.pg6){const[k,x]=d.pg6.split(':');S[k]=(S[k]||0)+ +x}else if(d.exp6)return exportCsv(d.exp6);
   else if(d.act==='tables'){const x=$('tables');if(x)x.scrollIntoView({behavior:'smooth'});return}
   else if(d.act==='start'){const n=nextUnmapped(0);if(n)mapDrawer(n.id);return}
-  else if(d.act==='recon')return reconDrawer();else if(d.act==='import')return importDrawer('bank');else if(d.act==='importcard')return importDrawer('card');else return;render()});
+  else if(d.act==='recon')return reconDrawer();else if(d.act==='import')return importDrawer('bank');else if(d.act==='importcard')return importDrawer('card');else if(d.act==='importpay')return importDrawer('payroll');else return;render()});
 $('main').addEventListener('change',e=>{const t=e.target;if(t.id==='f-acct'){S.acct=t.value;S.m='';S.page=0;render();scrollTo(0,0);return}if(t.id==='f-m')S.m=t.value;else if(t.id==='f-fy'){S.bfy=t.value;S.m=''}else if(t.id==='f-st')S.st=t.value;else if(t.id==='f-sort')S.sort=t.value;else if(t.id==='f-csort'){S.csort=t.value;S.cpage=0}else if(t.id==='p-fy'){S.pfy=t.value;S.pm=''}else if(t.id==='p-m')S.pm=t.value;else if(t.id==='p-bu')S.pbu=t.value;else if(t.id==='p-st'){S.pst=t.value;S.ppage=0}else return;S.page=0;render()});
 $('main').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rm){NOTES[t.dataset.rm]=t.value;NOTEQ[t.dataset.rm]=t.value;sync();toast('Remarks saved')}});
 let qt;$('main').addEventListener('input',e=>{const t=e.target;if(t.id!=='f-q'&&t.id!=='p-q')return;clearTimeout(qt);qt=setTimeout(()=>{if(t.id==='f-q')S.q=t.value;else S.pq=t.value;S.page=0;render();const n=$(t.id);n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)});
@@ -880,7 +880,7 @@ $('scrim').onclick=closeDrawer;$('dx').onclick=closeDrawer;const onKey=e=>{if(e.
 for(const [id,a] of Object.entries(ALLOC))if(a.stm)for(const x of a.stm)SL.push({bank:+id,grp:x.grp,amt:+x.amt});
 try{const sv=JSON.parse(sessionStorage.getItem('fin:S')||'null');if(sv)for(const k in sv)if(k!=='v'&&k[0]!=='_')S[k]=sv[k]}catch(e){}
 S.v=VIEW;if(OPTS.acct)S.acct=OPTS.acct;snapshot();render();
-const onImp=()=>importDrawer(S.acct==='card'?'card':'bank');window.addEventListener('fin:import',onImp);if(OPTS.openImport)onImp();
+const onImp=()=>importDrawer(S.v==='payroll'?'payroll':S.acct==='card'?'card':'bank');window.addEventListener('fin:import',onImp);if(OPTS.openImport)onImp();
 return ()=>{document.removeEventListener('keydown',onKey);window.removeEventListener('fin:import',onImp)};
 
 }
