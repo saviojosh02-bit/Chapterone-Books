@@ -1,3 +1,4 @@
+import FlagSummary, { type FlagItem } from '@/components/FlagSummary';
 import { sql } from '@/lib/db';
 import { addMonths, currentMonth, monthLabel } from '@/lib/months';
 import { acctName } from '@/app/(app)/revenue/labels';
@@ -23,12 +24,6 @@ export async function RevFlags({ isAdmin }: { isAdmin: boolean }) {
   if (!notes.length) {
     return <div className="rzfl"><div className="fl blue"><i>i</i><div><b>All months are updated</b><span>{monthLabel(cur)} will need its Zoho invoice files once the month closes.</span></div></div></div>;
   }
-  return (
-    <div className="rzfl">
-      {notes.map((n) => (
-        <div key={n.m} className={`fl ${n.late ? 'red' : 'blue'}`}><i>!</i><div>{n.late && <em className="imp">IMPORTANT · OVERDUE</em>}<b>{monthLabel(n.m)} · Revenue not uploaded</b>
-          <span>Missing: {n.miss.join('; ')}. {isAdmin ? 'Use Import Invoice to upload them' : 'An admin needs to upload them'}; the month fills in automatically.</span></div></div>
-      ))}
-    </div>
-  );
+  const items: FlagItem[] = notes.map((n) => ({ key: n.m, label: monthLabel(n.m), title: 'Zoho files', detail: `Missing: ${n.miss.join('; ')}. ${isAdmin ? 'Use Import Invoice to upload them.' : 'An admin needs to upload them.'}`, red: n.late }));
+  return <FlagSummary items={items} noun="Revenue" />;
 }

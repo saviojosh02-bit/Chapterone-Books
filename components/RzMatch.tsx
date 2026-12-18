@@ -1,3 +1,4 @@
+import FlagSummary, { type FlagItem } from '@/components/FlagSummary';
 import Link from 'next/link';
 import type { RzStatus } from '@/lib/razorpay';
 
@@ -8,26 +9,20 @@ const dueLabel = (d: string) => `5 ${MS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 
 /** Amber notes for anything still missing: a Razorpay report, a bank statement, or settlements that do not line up. */
 export function RzFlags({ st, where }: { st: RzStatus[]; where: 'razorpay' | 'bank' }) {
-  // One note per month that is still missing a file. Red once the 5th has passed, blue while it is still inside the 1st-5th window.
+  // All pending months collapse into one banner; red once the 5th of the next month has passed, blue while inside the window.
   const pend = st.filter((x) => x.st !== 'ok');
   const cur = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
-  const rzLink = where === 'razorpay' ? 'Upload the report here' : <>Upload it in <Link href="/razorpay">Razorpay</Link></>;
-  const bkLink = where === 'razorpay' ? <>Upload it in <Link href="/bank">Banking</Link></> : 'Upload it here';
-  const note = (x: RzStatus) => {
-    if (x.st === 'rz') return { t: where === 'razorpay' ? 'Razorpay report pending' : 'Bank credits waiting for the Razorpay report', d: <>the bank statement is in{x.bn ? ` (${x.bn} Razorpay credits, ₹${N(x.bAmt)})` : ''} but the Razorpay report is not. {rzLink} and they match automatically.</> };
-    if (x.st === 'bank') return { t: where === 'razorpay' ? 'Bank statement pending' : 'Razorpay settlements waiting for a bank statement', d: <>{x.sn} Razorpay settlements, ₹{N(x.sAmt)}, have no bank statement yet. {bkLink} and they match automatically.</> };
-    if (x.st === 'none') return { t: 'Nothing uploaded yet', d: <>neither the Razorpay report nor the bank statement is in. Upload both and they match automatically.</> };
-    return { t: 'Settlements to check', d: <>{x.sn - x.matched} of {x.sn} settlements not found in the bank{x.bn !== x.sn ? `, bank shows ${x.bn} Razorpay credits` : ''}.</> };
-  };
   if (!pend.length) {
     return <div className="rzfl"><div className="fl blue"><i>i</i><div><b>All months are updated</b><span>{ml(cur)} will need its Razorpay report and bank statement once the month closes.</span></div></div></div>;
   }
-  return (
-    <div className="rzfl">
-      {pend.map((x) => { const n = note(x); const red = x.late; return (
-        <div key={x.m} className={`fl ${red ? 'red' : 'blue'}`}><i>!</i><div>{red && <em className="imp">IMPORTANT · OVERDUE</em>}<b>{ml(x.m)} · {n.t}</b><span>{n.d}</span></div></div>); })}
-    </div>
-  );
+  const items: FlagItem[] = pend.map((x) => {
+    const base = { key: x.m, label: ml(x.m), red: x.late };
+    if (x.st === 'rz') return { ...base, title: 'Razorpay report', detail: `Bank statement is in${x.bn ? ` (${x.bn} Razorpay credits, ₹${N(x.bAmt)})` : ''}; upload the Razorpay report to match.`, ...(where === 'bank' ? { href: '/razorpay', linkText: 'Open Razorpay' } : {}) };
+    if (x.st === 'bank') return { ...base, title: 'Bank statement', detail: `${x.sn} Razorpay settlements, ₹${N(x.sAmt)}, have no bank statement yet.`, ...(where === 'razorpay' ? { href: '/bank', linkText: 'Open Banking' } : {}) };
+    if (x.st === 'none') return { ...base, title: 'Both files', detail: 'Neither the Razorpay report nor the bank statement is in.' };
+    return { ...base, title: 'Settlements to check', detail: `${x.sn - x.matched} of ${x.sn} settlements not found in the bank${x.bn !== x.sn ? `; bank shows ${x.bn} Razorpay credits` : ''}.` };
+  });
+  return <FlagSummary items={items} noun="Razorpay and bank" />;
 }
 
 export function RzMatchCard({ st, months }: { st: RzStatus[]; months?: string[] }) {

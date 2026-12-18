@@ -79,20 +79,32 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
   const tbl = groupRows(rows0, V);
   const series = (view: View) => { const t = mk(view); return view === 'month' ? { cat: all.map((r) => `${mm(r.m)} '${r.m.slice(2, 4)}`), gr: all.map((r) => r.gross), se: all.map((r) => r.sett || null), n: all.map((r) => r.n), ap: all.map((r) => (r.n ? r.gross / r.n : 0)) } : { cat: t.map((x) => x.label.replace(' FY ', ' ')), gr: t.map((x) => x.gross), se: t.map((x) => x.sett || null), n: t.map((x) => x.n), ap: t.map((x) => (x.n ? x.gross / x.n : 0)) }; };
   const s1 = series(c1), s2 = series(c2);
-  const pts: React.ReactNode[] = [];
+  type Pt = { g: string; n: React.ReactNode; p: number };
+  const pts: Pt[] = [];
+  const sg = (v: number) => `${v >= 0 ? '+' : ''}${pc(v)}`, cl = (v: number, goodUp = true) => ((v >= 0) === goodUp ? 'g' : 'r');
+  const ly = (m: string) => all.find((x) => x.m === `${+m.slice(0, 4) - 1}${m.slice(4)}` && !x.part);
   if (best && g) {
-    pts.push(<><b>{ml(best.m)}</b> is the best collection month at <b>{R(best.gross)}</b> across <b>{N(best.n)}</b> payments.</>);
-    if (last) pts.push(<>Latest full month, <b>{ml(last.m)}</b>, grew <b className={(last.mom ?? 0) >= 0 ? 'g' : 'r'}>{(last.mom ?? 0) >= 0 ? '+' : ''}{pc(last.mom)}</b> over the month before.</>);
-    pts.push(<>Gateway charges are steady at <b>{pc(c / g, 2)}</b> of gross, <b>{R(c)}</b> in total, of which <b>{R(gs)}</b> is GST.</>);
-    if (rf) pts.push(<>Refunds so far: <b>{R(rf)}</b>.</>);
+    const lf = full.at(-1), pm = lf ? ly(lf.m) : undefined;
+    pts.push({ p: 5, g: 'Collections', n: <><b>{ml(best.m)}</b> is the best collection month at <b>{R(best.gross)}</b> across <b>{N(best.n)}</b> payments.</> });
+    if (last) pts.push({ p: 4, g: 'Collections', n: <>Latest full month, <b>{ml(last.m)}</b>, is <b className={cl(last.mom ?? 0)}>{sg(last.mom ?? 0)}</b> on the month before.</> });
+    if (lf && pm) pts.push({ p: 3, g: 'Collections', n: <><b>{ml(lf.m)}</b> against <b>{ml(pm.m)}</b>: gross <b>{R(lf.gross)}</b> vs <b>{R(pm.gross)}</b> (<b className={cl(lf.gross - pm.gross)}>{sg(lf.gross / pm.gross - 1)}</b>), payments <b>{N(lf.n)}</b> vs <b>{N(pm.n)}</b> (<b className={cl(lf.n - pm.n)}>{sg(pm.n ? lf.n / pm.n - 1 : 0)}</b>).</> });
     const cf = Math.max(...all.map((r) => r.f)), curM = all.filter((r) => r.f === cf && !r.part);
-    const pairs = curM.map((r) => [r, all.find((x) => x.m === `${+r.m.slice(0, 4) - 1}${r.m.slice(4)}` && !x.part)] as const).filter((p) => p[1]) as (readonly [Row, Row])[];
+    const pairs = curM.map((r) => [r, ly(r.m)] as const).filter((p) => p[1]) as (readonly [Row, Row])[];
     if (pairs.length) {
-      const cg = sum(pairs, (p) => p[0].gross), pg = sum(pairs, (p) => p[1].gross), y = pairs.map((p) => ({ m: p[0].m, v: p[0].gross / p[1].gross - 1 })), ly = y[y.length - 1], by = [...y].sort((a, b) => b.v - a.v)[0];
-      pts.push(<><b>{fyl(cf)}</b> so far ({mm(pairs[0][0].m)} to {mm(pairs[pairs.length - 1][0].m)}) is <b className={cg >= pg ? 'g' : 'r'}>{cg >= pg ? '+' : ''}{pc(cg / pg - 1)}</b> on the same months of {fyl(cf - 1)}: {R(cg)} against {R(pg)}.</>);
-      pts.push(<>Month-wise, <b>{ml(ly.m)}</b> is <b className={ly.v >= 0 ? 'g' : 'r'}>{ly.v >= 0 ? '+' : ''}{pc(ly.v)}</b> on the same month last year; the best is <b>{ml(by.m)}</b> at <b className="g">+{pc(by.v)}</b>.</>);
+      const cg = sum(pairs, (p) => p[0].gross), pg = sum(pairs, (p) => p[1].gross);
+      pts.push({ p: 2, g: 'Collections', n: <><b>{fyl(cf)}</b> so far ({mm(pairs[0][0].m)} to {mm(pairs[pairs.length - 1][0].m)}) is <b className={cl(cg - pg)}>{sg(cg / pg - 1)}</b> on the same months of {fyl(cf - 1)}: {R(cg)} against {R(pg)}.</> });
     }
+    pts.push({ p: 6, g: 'Charges', n: <>Gateway charges are <b>{pc(c / g, 2)}</b> of gross, <b>{R(c)}</b> in total, of which <b>{R(gs)}</b> is GST.</> });
+    if (lf && pm && lf.gross && pm.gross) { const d = (lf.fee / lf.gross - pm.fee / pm.gross) * 100; pts.push({ p: 7, g: 'Charges', n: <><b>{ml(lf.m)}</b> charge rate is <b>{pc(lf.fee / lf.gross, 2)}</b> against <b>{pc(pm.fee / pm.gross, 2)}</b> in {ml(pm.m)}, <b className={cl(d, false)}>{d >= 0 ? '+' : ''}{d.toFixed(2)} points</b>.</> }); }
+    const hi = [...full].filter((r) => r.gross).sort((a, b) => b.fee / b.gross - a.fee / a.gross)[0];
+    if (hi) pts.push({ p: 9, g: 'Charges', n: <>Highest charge rate: <b>{ml(hi.m)}</b> at <b>{pc(hi.fee / hi.gross, 2)}</b> of gross.</> });
+    pts.push({ p: 8, g: 'Refunds', n: <>Refunds so far <b>{R(rf)}</b>, <b>{pc(g ? rf / g : null, 2)}</b> of gross.</> });
+    if (lf && pm) pts.push({ p: 10, g: 'Refunds', n: <><b>{ml(lf.m)}</b> refunds <b>{R(lf.ref)}</b> against <b>{R(pm.ref)}</b> in {ml(pm.m)}.</> });
   }
+  const pend = statuses.filter((x) => x.st !== 'ok');
+  pts.push({ p: 1, g: 'Data status', n: pend.length ? <><b className="r">{pend.length} month{pend.length > 1 ? 's' : ''} not fully updated</b>: {pend.map((x) => `${ml(x.m)} (${x.st === 'rz' ? 'Razorpay report' : x.st === 'bank' ? 'bank statement' : x.st === 'none' ? 'both files' : 'check settlements'})`).join(', ')}.</> : <>All months from April 2026 are uploaded and matched with the bank.</> });
+  const booked = rows.filter((r) => r.m >= '2026-04' && r.fee > 0);
+  pts.push({ p: 11, g: 'Data status', n: <>Booked in Expenses this FY: <b>{R(sum(booked, (r) => r.fee))}</b> of gateway charges over <b>{booked.length}</b> month{booked.length === 1 ? '' : 's'}.</> });
   const expRows = rows0.filter((r) => r.m >= '2026-04' && r.fee > 0);
   const hdr = (k: string) => (V === 'month' ? 'MoM' : V === 'quarter' ? 'QoQ' : 'YoY') + ' growth in gross';
   return (
@@ -129,7 +141,7 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
         <div className="card"><Hd ic="▤" t="KPI metrics"><span className="rv2-tag">{mon !== 'all' && rows0.length === 1 ? ml(rows0[0].m) : per === 'all' ? 'All periods' : fyl(+per)}</span></Hd><div className="rv2-km">
           <div><span>Average payment value</span><b>{R(avgP)}</b></div><div><span>Charges % of gross</span><b>{pc(g ? c / g : null, 2)}<small>GST on charges {R(gs)}</small></b></div>
           <div><span>Gross less gateway charges</span><b>{R(g - c)}</b></div><div><span>Settled to bank, % of net</span><b>{pc(g - c - rf > 0 ? st / (g - c - rf) : null)}</b></div><div><span>Refunds</span><b>{R(rf)}</b></div></div></div>
-        <div className="card"><Hd ic="!" t="Important points" /><ul className="rzpts">{pts.map((p, i) => <li key={i}>{p}</li>)}</ul></div>
+        <div className="card"><Hd ic="!" t="Important points" />{(() => { const top = [...pts].sort((a, b) => a.p - b.p).slice(0, 6); return ['Collections', 'Charges', 'Refunds', 'Data status'].filter((gname) => top.some((p) => p.g === gname)).map((gname) => <div key={gname}><div className="rzpg">{gname}</div><ul className="rzpts">{top.filter((p) => p.g === gname).map((p, i) => <li key={i}>{p.n}</li>)}</ul></div>); })()}</div>
       </div>
       <div className="rz2 c">
         <div className="card"><Hd ic="▤" t="Mapped to Expenses"></Hd>
