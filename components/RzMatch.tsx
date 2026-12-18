@@ -7,28 +7,25 @@ const N = (v: number) => Math.round(v).toLocaleString('en-IN');
 const dueLabel = (d: string) => `5 ${MS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 
 /** Amber notes for anything still missing: a Razorpay report, a bank statement, or settlements that do not line up. */
-export function RzFlags({ st: all, where }: { st: RzStatus[]; where: 'razorpay' | 'bank' }) {
-  // Only the month just closed is flagged, from the 1st of the current month; it disappears once uploaded and matched.
-  const lastM = all.length ? all.map((x) => x.m).sort().at(-1) : undefined;
-  const st = all.filter((x) => x.m === lastM);
-  const by = (k: RzStatus['st']) => st.filter((x) => x.st === k);
-  const bank = by('bank'), rz = by('rz'), none = by('none'), chk = by('check');
-  if (!bank.length && !rz.length && !none.length && !chk.length) return null;
-  const list = (xs: RzStatus[]) => xs.map((x) => ml(x.m)).join(', ');
-  const day = +new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', day: 'numeric' });
-  const urgent = day > 5; // 1st to 5th: normal reminder; after the 5th still missing: red, important
-  const due = '';
-  const cls = urgent ? 'fl red' : 'fl';
-  const tag = urgent ? <em className="imp">IMPORTANT · OVERDUE</em> : null;
+export function RzFlags({ st, where }: { st: RzStatus[]; where: 'razorpay' | 'bank' }) {
+  // One note per month that is still missing a file. Red once the 5th has passed, blue while it is still inside the 1st-5th window.
+  const pend = st.filter((x) => x.st !== 'ok');
+  const cur = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
+  const rzLink = where === 'razorpay' ? 'Upload the report here' : <>Upload it in <Link href="/razorpay">Razorpay</Link></>;
+  const bkLink = where === 'razorpay' ? <>Upload it in <Link href="/bank">Banking</Link></> : 'Upload it here';
+  const note = (x: RzStatus) => {
+    if (x.st === 'rz') return { t: where === 'razorpay' ? 'Razorpay report pending' : 'Bank credits waiting for the Razorpay report', d: <>the bank statement is in{x.bn ? ` (${x.bn} Razorpay credits, ₹${N(x.bAmt)})` : ''} but the Razorpay report is not. {rzLink} and they match automatically.</> };
+    if (x.st === 'bank') return { t: where === 'razorpay' ? 'Bank statement pending' : 'Razorpay settlements waiting for a bank statement', d: <>{x.sn} Razorpay settlements, ₹{N(x.sAmt)}, have no bank statement yet. {bkLink} and they match automatically.</> };
+    if (x.st === 'none') return { t: 'Nothing uploaded yet', d: <>neither the Razorpay report nor the bank statement is in. Upload both and they match automatically.</> };
+    return { t: 'Settlements to check', d: <>{x.sn - x.matched} of {x.sn} settlements not found in the bank{x.bn !== x.sn ? `, bank shows ${x.bn} Razorpay credits` : ''}.</> };
+  };
+  if (!pend.length) {
+    return <div className="rzfl"><div className="fl blue"><i>i</i><div><b>All months are updated</b><span>{ml(cur)} will need its Razorpay report and bank statement once the month closes.</span></div></div></div>;
+  }
   return (
     <div className="rzfl">
-      {bank.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>{where === 'razorpay' ? 'Bank statement pending' : 'Razorpay settlements waiting for a bank statement'}</b>
-        <span>{list(bank)}: {bank.reduce((a, x) => a + x.sn, 0)} Razorpay settlements, ₹{N(bank.reduce((a, x) => a + x.sAmt, 0))}, have no bank statement yet. {where === 'razorpay' ? <>Upload it in <Link href="/bank">Banking</Link></> : 'Upload it here'} and they match automatically.{due}</span></div></div>}
-      {rz.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>{where === 'razorpay' ? 'Razorpay report pending' : 'Bank credits waiting for the Razorpay report'}</b>
-        <span>{list(rz)}: the bank statement is in{rz.some((x) => x.bn) ? ` (${rz.reduce((a, x) => a + x.bn, 0)} Razorpay credits, ₹${N(rz.reduce((a, x) => a + x.bAmt, 0))})` : ''} but the Razorpay report is not. {where === 'razorpay' ? 'Upload the report here' : <>Upload it in <Link href="/razorpay">Razorpay</Link></>} and they match automatically.{due}</span></div></div>}
-      {none.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>Nothing uploaded yet</b><span>{list(none)}: neither the Razorpay report nor the bank statement is in.{due}</span></div></div>}
-      {chk.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>Settlements to check</b>
-        <span>{chk.map((x) => `${ml(x.m)}: ${x.sn - x.matched} of ${x.sn} settlements not found in the bank${x.bn !== x.sn ? `, bank shows ${x.bn} Razorpay credits` : ''}`).join('; ')}.</span></div></div>}
+      {pend.map((x) => { const n = note(x); const red = x.late; return (
+        <div key={x.m} className={`fl ${red ? 'red' : 'blue'}`}><i>!</i><div>{red && <em className="imp">IMPORTANT · OVERDUE</em>}<b>{ml(x.m)} · {n.t}</b><span>{n.d}</span></div></div>); })}
     </div>
   );
 }
