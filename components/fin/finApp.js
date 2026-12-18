@@ -73,7 +73,7 @@ const fyOf=d=>{const y=+d.slice(0,4),s=+d.slice(5,7)>=4?y:y-1;return `FY${String
 const FYS=[...new Set(BANK.map(b=>fyOf(b.d)))].sort().reverse();
 const fyOpts=[...FYS.map(f=>[f,fyLabel(f)]),['all','All years']];
 const opt=(list,v,blank)=>(blank?`<option value="">${blank}</option>`:'')+list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
-const POOL='Shared pool',META_CAT='Meta Advertising',META_BU='Meta wallet',META=DATA.META||[];
+const POOL='Shared pool',META_CAT='Meta Advertising',META_BU='Meta wallet',META=DATA.META||[],RZ=DATA.RZ||[];
 const isMeta=x=>x&&x.cat===META_CAT;
 const metaFund=()=>{const f={};for(const a of Object.values(ALLOC))if(a&&(a.cls==='op'||a.cls==='non'))for(const l of a.lines||[])if(isMeta(l))f[l.am]=(f[l.am]||0)+(+l.amt||0);for(const c of CARD)if(isMeta(c))f[c.am]=(f[c.am]||0)+(c.dr-c.cr);return f};
 const metaTot=r=>{const t=Math.round(r.rows.reduce((a,x)=>a+(+x.amt||0),0)*100)/100;const g=r.gst!=null?+r.gst:Math.round(t*r.rate/(100+r.rate)*100)/100;return{t,g}};
@@ -134,6 +134,8 @@ function rawLines(){const out=[];
   for(const [m,F] of Object.entries(FD)){if(!F)continue;const r=MM[m],T=r?metaTot(r):null;
     if(r&&T.t>0){for(const x of r.rows){if(!(+x.amt))continue;const sh=F*(+x.amt)/T.t;out.push({k:'op',bu:x.bu||'Unassigned',dept:x.dept||'Not mapped',cat:META_CAT,am:null,cm:m,amt:sh,gst:sh*T.g/T.t,note:'Facebook wallet',v:'Meta',cashOnly:1})}}
     else out.push({k:'op',bu:'Unassigned',dept:'Meta spend not entered',cat:META_CAT,am:null,cm:m,amt:F,gst:0,note:'Facebook wallet',v:'Meta',cashOnly:1})}
+  // Razorpay charges are deducted from each settlement, so the bank never shows them: booked once, from the Razorpay report (fee incl. GST; lines() splits the GST out).
+  for(const x of RZ){if(!(+x.fee))continue;out.push({k:'op',bu:'Chapterone Academy',dept:'Finance & Statutory Compliance',cat:'Payment Gateway Fees',am:x.m,cm:x.m,amt:+x.fee,gst:+x.gst||0,note:'Razorpay · deducted at source',v:'Razorpay'})}
   return out}
 
 // ================= BANKING =================

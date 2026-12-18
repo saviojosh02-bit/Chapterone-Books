@@ -462,3 +462,49 @@ CREATE TABLE IF NOT EXISTS revenue_imports (
   deleted_by int REFERENCES users(id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS revenue_imports_live ON revenue_imports (month, entity_id, basis) WHERE deleted_at IS NULL;
+
+-- Razorpay -----------------------------------------------------------------
+-- History: one row per month, entered once (Mar 2025 to Mar 2026). Later months come from uploaded reports.
+CREATE TABLE IF NOT EXISTS rz_history (
+  month date PRIMARY KEY CHECK (extract(day FROM month) = 1),
+  payments int NOT NULL DEFAULT 0, gross numeric(14,2) NOT NULL DEFAULT 0, fee numeric(14,2) NOT NULL DEFAULT 0,
+  gst numeric(14,2) NOT NULL DEFAULT 0, refunds numeric(14,2) NOT NULL DEFAULT 0,
+  setl_n int NOT NULL DEFAULT 0, setl_amt numeric(14,2) NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS rz_imports (
+  id serial PRIMARY KEY, filename text NOT NULL, scope text NOT NULL DEFAULT '', rows_total int NOT NULL DEFAULT 0,
+  payments_new int NOT NULL DEFAULT 0, payments_skipped int NOT NULL DEFAULT 0,
+  settlements_new int NOT NULL DEFAULT 0, settlements_skipped int NOT NULL DEFAULT 0,
+  imported_by int REFERENCES users(id), imported_at timestamptz NOT NULL DEFAULT now()
+);
+-- Payments and refunds, keyed by Razorpay payment id so a re-upload never counts twice. fee includes GST; gst is the GST part.
+CREATE TABLE IF NOT EXISTS rz_payments (
+  payment_id text PRIMARY KEY, paid_at timestamptz NOT NULL, month date NOT NULL,
+  kind text NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment','refund')),
+  amount numeric(14,2) NOT NULL, fee numeric(14,2) NOT NULL DEFAULT 0, gst numeric(14,2) NOT NULL DEFAULT 0,
+  settlement_id text, method text NOT NULL DEFAULT '', import_id int REFERENCES rz_imports(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS rz_payments_month_idx ON rz_payments (month);
+-- Settlements to the bank. Matched to the bank statement by UTR and amount (computed, never stored).
+CREATE TABLE IF NOT EXISTS rz_settlements (
+  settlement_id text PRIMARY KEY, settled_at timestamptz NOT NULL, month date NOT NULL,
+  amount numeric(14,2) NOT NULL, utr text NOT NULL DEFAULT '', import_id int REFERENCES rz_imports(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS rz_settlements_month_idx ON rz_settlements (month);
+
+-- Razorpay history seed (Mar 2025 to Mar 2026)
+INSERT INTO rz_history (month, payments, gross, fee, gst, refunds, setl_n, setl_amt) VALUES
+('2025-03-01',14,77656.64,2749.12,419.36,0.00,0,0.00),
+('2025-04-01',70,448059.36,15861.76,2419.60,0.00,19,396894.25),
+('2025-05-01',85,471553.00,16618.45,2534.96,0.00,24,443656.83),
+('2025-06-01',107,652924.82,23092.48,3504.18,0.00,20,594618.68),
+('2025-07-01',70,444079.82,15720.85,2398.10,0.00,22,494534.40),
+('2025-08-01',88,617462.91,21842.42,3318.12,0.00,22,623823.43),
+('2025-09-01',103,708913.28,25095.99,3828.14,0.00,21,685474.12),
+('2025-10-01',133,904378.50,31977.42,4871.98,0.00,23,804023.19),
+('2025-11-01',156,1030581.02,36483.45,5565.22,0.00,23,1025627.32),
+('2025-12-01',156,1029176.74,36420.69,5544.62,0.00,27,1032390.41),
+('2026-01-01',138,965920.40,34173.94,5196.24,60.74,24,855649.31),
+('2026-02-01',185,1278351.46,45247.78,6893.64,0.00,22,1164261.62),
+('2026-03-01',218,1669837.48,59102.45,9004.50,4264.56,20,1401090.83)
+ON CONFLICT (month) DO NOTHING;

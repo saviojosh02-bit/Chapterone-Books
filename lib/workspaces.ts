@@ -11,6 +11,7 @@ export const WORKSPACES: Workspace[] = [
     nav: [
       { href: '/overview', label: 'Overview', match: ['/overview'], keepMonth: true },
       { href: '/revenue', label: 'Revenue', match: ['/revenue'] },
+      { href: '/razorpay', label: 'Razorpay', match: ['/razorpay'] },
       { href: '/expenses', label: 'Expenses', match: ['/expenses'] },
       { href: '/bank', label: 'Banking', match: ['/bank', '/cards'] },
       { href: '/wallet', label: 'Wallet', match: ['/wallet'] },

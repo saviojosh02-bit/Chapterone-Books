@@ -42,7 +42,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, i
   const [m, setM] = useState('');
   const [v, setV] = useState(0); // 0 = all verticals, otherwise business unit id
   const [ent, setEnt] = useState(0); // 0 = both entities
-  const [tab, setTab] = useState<'month' | 'quarter' | 'bu'>('month');
+  const [tab, setTab] = useState<'month' | 'quarter' | 'fy' | 'bu'>('month');
 
   const idx = useMemo(() => { const x = new Map<string, Row>(); for (const r of rows) x.set(`${r.m}|${r.e}|${r.b}`, r); return x; }, [rows]);
   const EALL = entities.map((e) => e.id);
@@ -222,6 +222,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, i
         <div className="rv2-h"><div className="rv2-seg">
           <button type="button" className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}>Month-wise</button>
           <button type="button" className={tab === 'quarter' ? 'on' : ''} onClick={() => setTab('quarter')}>Quarter-wise</button>
+          <button type="button" className={tab === 'fy' ? 'on' : ''} onClick={() => setTab('fy')}>FY-wise</button>
           <button type="button" className={tab === 'bu' ? 'on' : ''} onClick={() => setTab('bu')}>Business Unit</button>
         </div>{tab === 'month' && <span className="muted small" style={{ marginLeft: 'auto' }}>Click a month to filter the dashboard</span>}</div>
         <div className="table-wrap rv2-table"><table>
@@ -237,11 +238,14 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, i
                 {E.map((e) => { const x = agg(tableMonths, [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
                 <td className="num"><Cell v={tt.inv} /></td><td className="num"><Cell v={tt.cash} /></td><td className="num">{pct(rate(tt))}</td>{isAdmin && <td />}</tr>
             </tbody></>}
-          {tab === 'quarter' && <>
-            <thead><tr><th>Quarter</th><th className="num">Billed</th><th className="num">Cash received</th><th className="num">Collection rate</th></tr></thead>
-            <tbody>{[1, 2, 3, 4].map((n) => { const a = agg(all.slice((n - 1) * 3, n * 3)); return (
-              <tr key={n} className={q === n ? 'rv-cur' : ''}><td><a href="#" onClick={(e) => { e.preventDefault(); setQ(n); setM(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Q{n}</a> <span className="muted">{QN[n - 1]}</span></td>
-                <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td></tr>); })}</tbody></>}
+          {(tab === 'quarter' || tab === 'fy') && <>
+            <thead><tr><th>{tab === 'quarter' ? 'Quarter' : 'FY'}</th>{E.map((e) => <Fragment key={e}><th className="num">{acctName(entOf(e))}<br />Accrual</th><th className="num">{acctName(entOf(e))}<br />Cash</th></Fragment>)}<th className="num">Total accrual</th><th className="num">Total cash</th><th className="num">Collection rate</th></tr></thead>
+            <tbody>{(tab === 'quarter' ? [1, 2, 3, 4].map((n) => ({ k: n, ms: all.slice((n - 1) * 3, n * 3) })) : [{ k: 0, ms: all }]).map((r) => { const a = agg(r.ms); return (
+              <tr key={r.k} className={tab === 'quarter' && q === r.k ? 'rv-cur' : ''}><td>{tab === 'quarter' ? <><a href="#" onClick={(e) => { e.preventDefault(); setQ(r.k); setM(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Q{r.k}</a> <span className="muted">{QN[r.k - 1]}</span></> : fyl(fy)}</td>
+                {E.map((e) => { const x = agg(r.ms, [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
+                <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td></tr>); })}
+              {tab === 'quarter' && (() => { const a = agg(all); return <tr className="total"><td>{fyl(fy)}</td>{E.map((e) => { const x = agg(all, [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}<td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td></tr>; })()}
+            </tbody></>}
           {tab === 'bu' && <>
             <thead><tr><th>Business unit</th>{entities.map((e) => <Fragment key={e.id}><th className="num">{acctName(e)} · Accrual</th><th className="num">{acctName(e)} · Cash</th></Fragment>)}
               <th className="num">Total billed</th><th className="num">Billing %</th><th className="num">Total cash</th><th className="num">Collection %</th></tr></thead>
