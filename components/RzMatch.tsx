@@ -5,7 +5,6 @@ import type { RzStatus } from '@/lib/razorpay';
 const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ml = (m: string) => `${MS[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
 const N = (v: number) => Math.round(v).toLocaleString('en-IN');
-const dueLabel = (d: string) => `5 ${MS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 
 /** Amber notes for anything still missing: a Razorpay report, a bank statement, or settlements that do not line up. */
 export function RzFlags({ st, where }: { st: RzStatus[]; where: 'razorpay' | 'bank' }) {
@@ -30,13 +29,11 @@ export function RzMatchCard({ st, months }: { st: RzStatus[]; months?: string[] 
     <div className="card" id="rzm2">
       <div className="rv2-h"><span className="rv2-ic">⇄</span><h2>Settlements matched to bank</h2></div>
       <div className="table-wrap"><table>
-        <thead><tr><th>Month</th><th>Razorpay settlements</th><th>Amount</th><th>Bank credits</th><th>Razorpay report</th><th>Bank statement</th><th>Due by</th><th>Status</th></tr></thead>
+        <thead><tr><th>Month</th><th>Razorpay settlements</th><th>Amount</th><th>Bank credits</th><th>Status</th></tr></thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={8} className="muted" style={{ textAlign: 'left' }}>No months due in this period</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'left' }}>No months due in this period</td></tr>}
           {rows.map((x) => (
             <tr key={x.m}><td>{ml(x.m)}</td><td>{x.rz ? x.sn : '—'}</td><td>{x.rz ? N(x.sAmt) : '—'}</td><td>{x.bn ? `${x.bn} · ${N(x.bAmt)}` : '—'}</td>
-              <td>{x.rz ? 'Uploaded' : <span className="muted">Not uploaded</span>}</td><td>{x.bank ? 'Uploaded' : <span className="muted">Not uploaded</span>}</td>
-              <td><span className={x.late ? 'late' : ''}>{dueLabel(x.due)}{x.late ? ' · overdue' : ''}</span></td>
               <td><span className={`rzc ${x.st === 'ok' ? 'ok' : 'w'}`}>{x.st === 'ok' ? `All ${x.sn} matched` : label[x.st]}</span></td></tr>
           ))}
         </tbody></table></div>
