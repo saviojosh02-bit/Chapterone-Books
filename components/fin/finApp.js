@@ -55,7 +55,8 @@ const payeeOf=b=>{const s=(b.p||'').split('/'),n=/IMPS/.test(s[0])?s[3]:s[1];ret
 const payeeScore=(pe,nm)=>{pe=nameKey(pe);nm=nameKey(nm);if(!pe||!nm)return 0;if(nm===pe)return 4;if(pe.length>=5&&nm.startsWith(pe))return 3;if(nm.length>=5&&pe.startsWith(nm))return 3;const f=nm.split(' ')[0];if(f.length>=4&&pe.startsWith(f))return 2;return 0};
 const isCardPay=b=>/YESBANKCARD|CREDIT ?CARD/i.test(b.p||'');
 
-let S={v:'banking',acct:'bank',bfy:'FY26-27',m:'',dir:'all',st:'all',q:'',page:0,basis:'accrual',scope:'op',etab:'month',ctab:'txn',cst:'all',pfy:'FY26-27',pm:'',pbu:'',pst:'all',pq:'',ptab:'reg',palloc:'bu'};
+const CURFY=(()=>{const d=new Date(Date.now()+5.5*3600e3),y=d.getUTCFullYear(),s0=d.getUTCMonth()+1>=4?y:y-1,t=n=>String(n%100).padStart(2,'0');return 'FY'+t(s0)+'-'+t(s0+1)})();
+let S={v:'banking',acct:'bank',bfy:CURFY,m:'',dir:'all',st:'all',q:'',page:0,basis:'accrual',scope:'op',etab:'month',ctab:'txn',cst:'all',pfy:CURFY,pm:'',pbu:'',pst:'all',pq:'',ptab:'reg',palloc:'bu'};
 const serM=a=>JSON.stringify(a),serC=c=>JSON.stringify([c.bu,c.dept,c.cat,c.am,c.paid,c.note,c.split||null,c.gst||0]),PF=['base','allow','gross','tds','ret','epf','erpf','pt','lwf','oded','adv','rel','net','ctc','rett','split','bank','nc','rem','bu'],serP=p=>JSON.stringify(PF.map(k=>p[k]??null));
 let SNAP={m:{},c:{},p:{}};
 function snapshot(){SNAP={m:{},c:{},p:{}};for(const id in ALLOC)SNAP.m[id]=serM(ALLOC[id]);for(const c of CARD)SNAP.c[c.id]=serC(c);for(const p of PAY)SNAP.p[p.id]=serP(p)}
@@ -71,7 +72,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e
 function sel(id,label,opts,val,on){return `<label class="sel ${on?'on':''}" for="${id}"><span>${label}</span><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
 const monthOpts=[['','All months'],...MONTHS.map(m=>[m,ml(m)])];
 const fyOf=d=>{const y=+d.slice(0,4),s=+d.slice(5,7)>=4?y:y-1;return `FY${String(s).slice(2)}-${String(s+1).slice(2)}`},fyLabel=f=>f==='all'?'All years':`FY 20${f.slice(2,4)}-${f.slice(5)}`;
-const FYS=[...new Set(BANK.map(b=>fyOf(b.d)))].sort().reverse();
+const FYS=[...new Set([CURFY,...BANK.map(b=>fyOf(b.d))])].sort().reverse();
 const fyOpts=[...FYS.map(f=>[f,fyLabel(f)]),['all','All years']];
 const opt=(list,v,blank)=>(blank?`<option value="">${blank}</option>`:'')+list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const POOL='Shared pool',META_CAT='Meta Advertising',META_BU='Meta wallet',META=DATA.META||[],RZ=DATA.RZ||[];
@@ -555,7 +556,7 @@ function payroll(){
   const pages=Math.max(1,Math.ceil(rows.length/20));S.ppage=Math.min(S.ppage||0,pages-1);const pgr=rows.slice(S.ppage*20,S.ppage*20+20);S._del={kind:'pay',ids:rows.map(p=>p.id),n:rows.length,mapped:rows.filter(p=>p.bank).length};
   return V6.shell(`
   ${V6.head('Payroll',`<span class="live6"><i></i>Register as uploaded · ${fyAll.length} payslips</span><span>${hist?'FY 2025-26 · historical register':'FY 2026-27 · linked to bank'}</span><span>${period}</span>`,
-    `${V6.seg([['FY26-27','FY 2026-27'],['FY25-26','FY 2025-26']],'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div><button class="b6" type="button" data-act="importpay">＋ Import payroll register</button>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
+    `${V6.seg([...new Set([CURFY,'FY'+String(+CURFY.slice(2,4)-1).padStart(2,'0')+'-'+CURFY.slice(2,4)])].map(f=>[f,fyLabel(f)]),'pfy',S.pfy)}<div class="filters">${sel('p-m','Month',[['','All months'],...months.map(m=>[m,ml(m)])],S.pm,!!S.pm)}${sel('p-bu','Vertical',[['','All'],...BUS.map(b=>[b,b])],S.pbu,!!S.pbu)}</div><button class="b6" type="button" data-act="importpay">＋ Import payroll register</button>${hist?'':startBtn().replace('class="btn"','class="b6"')}`)}
   ${hist?'<div class="note6">FY 2025-26 is kept as the historical register. Linking to the bank starts from April 2026.</div>':''}
   <div class="tl6">
     ${V6.tile('Gross pay',W(gross),cm&&pv?V6.delta(cm.g,pv.g,0):'',`${all.length} payslips · ${new Set(all.map(p=>p.sid)).size} people`)}

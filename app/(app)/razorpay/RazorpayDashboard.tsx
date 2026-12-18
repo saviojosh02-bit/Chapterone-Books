@@ -63,7 +63,7 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
     return { ...r, f: fyOf(r.m), q: qOf(r.m), part, mom: p && !part && !(p.m === '2025-03') && p.gross ? r.gross / p.gross - 1 : null };
   }), [rows, cur]);
   const fys = [...new Set(all.map((r) => r.f))];
-  const [per, setPer] = useState('all'), [mon, setMon] = useState('all'), [V, setV] = useState<View>('month'), [c1, setC1] = useState<View>('month'), [c2, setC2] = useState<View>('month');
+  const [per, setPer] = useState(rows.some((r) => fyOf(r.m) === fyOf(cur)) ? String(fyOf(cur)) : 'all'), [mon, setMon] = useState('all'), [V, setV] = useState<View>('month'), [c1, setC1] = useState<View>('month'), [c2, setC2] = useState<View>('month');
   const [imp, setImp] = useState(false), [toast, setToast] = useState('');
   const rowsP = per === 'all' ? all : all.filter((r) => String(r.f) === per);
   const rows0 = mon === 'all' || !rowsP.some((r) => r.m === mon) ? rowsP : rowsP.filter((r) => r.m === mon);
@@ -75,9 +75,10 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
   const top5 = [...rows0].sort((a, b) => b.gross - a.gross).slice(0, 5);
   const last = [...full].filter((r) => r.mom != null).at(-1);
   const avgP = n ? g / n : 0;
-  const mk = (view: View) => groupRows(rows0, view);
-  const tbl = groupRows(rows0, V);
-  const series = (view: View) => { const t = mk(view); return view === 'month' ? { cat: rows0.map((r) => `${mm(r.m)} '${r.m.slice(2, 4)}`), gr: rows0.map((r) => r.gross), se: rows0.map((r) => r.sett || null), n: rows0.map((r) => r.n), ap: rows0.map((r) => (r.n ? r.gross / r.n : 0)) } : { cat: t.map((x) => x.label.replace(' FY ', ' ')), gr: t.map((x) => x.gross), se: t.map((x) => x.sett || null), n: t.map((x) => x.n), ap: t.map((x) => (x.n ? x.gross / x.n : 0)) }; };
+  const mk = (view: View) => groupRows(rowsP, view);
+  const tbl = groupRows(rowsP, V);
+  const tT = { n: sum(rowsP, (r) => r.n), g: sum(rowsP, (r) => r.gross), c: sum(rowsP, (r) => r.fee), gs: sum(rowsP, (r) => r.gst), rf: sum(rowsP, (r) => r.ref), sn: sum(rowsP, (r) => r.sn), st: sum(rowsP, (r) => r.sett) };
+  const series = (view: View) => { const t = mk(view); return view === 'month' ? { cat: rowsP.map((r) => `${mm(r.m)} '${r.m.slice(2, 4)}`), gr: rowsP.map((r) => r.gross), se: rowsP.map((r) => r.sett || null), n: rowsP.map((r) => r.n), ap: rowsP.map((r) => (r.n ? r.gross / r.n : 0)) } : { cat: t.map((x) => x.label.replace(' FY ', ' ')), gr: t.map((x) => x.gross), se: t.map((x) => x.sett || null), n: t.map((x) => x.n), ap: t.map((x) => (x.n ? x.gross / x.n : 0)) }; };
   const s1 = series(c1), s2 = series(c2);
   type Pt = { g: string; n: React.ReactNode; p: number };
   const pts: Pt[] = [];
@@ -157,7 +158,7 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
           <div className="rzseg l">{(['month', 'quarter', 'fy'] as View[]).map((k) => <button key={k} type="button" className={V === k ? 'on' : ''} onClick={() => setV(k)}>{k === 'month' ? 'Month-wise' : k === 'quarter' ? 'Quarter-wise' : 'FY-wise'}</button>)}</div></div>
         <div className="table-wrap"><table><thead><tr><th>{V === 'month' ? 'Month' : V === 'quarter' ? 'Quarter' : 'FY'}</th>{V === 'month' && <th>FY</th>}<th>Razorpay payments No.</th><th>Razorpay gross collected</th><th>Gateway charges incl. GST</th><th>Gateway fee excl. GST</th><th>GST on charges</th><th>Gross less gateway charges</th><th>Refunds</th><th>Charges % of gross</th><th>{hdr('')}</th><th>Settlements No.</th><th>Razorpay settlements to bank</th></tr></thead><tbody>
           {tbl.map((r) => <tr key={r.label}><td>{r.label}</td>{V === 'month' && <td>{r.fy}</td>}<td>{N(r.n)}</td><td>{N(r.gross)}</td><td>{N(r.fee)}</td><td>{N(r.fee - r.gst)}</td><td>{N(r.gst)}</td><td>{N(r.gross - r.fee)}</td><td>{N(r.ref)}</td><td>{pc(r.gross ? r.fee / r.gross : null, 2)}</td><td className={r.g == null ? '' : r.g < 0 ? 'r' : 'g'}>{r.g == null ? '—' : `${r.g > 0 ? '+' : ''}${pc(r.g)}`}</td><td>{r.sn || '—'}</td><td>{r.sett ? N(r.sett) : '—'}</td></tr>)}
-          <tr className="total"><td>Total</td>{V === 'month' && <td />}<td>{N(n)}</td><td>{N(g)}</td><td>{N(c)}</td><td>{N(c - gs)}</td><td>{N(gs)}</td><td>{N(g - c)}</td><td>{N(rf)}</td><td>{pc(g ? c / g : null, 2)}</td><td /><td>{N(sn)}</td><td>{N(st)}</td></tr>
+          <tr className="total"><td>Total</td>{V === 'month' && <td />}<td>{N(tT.n)}</td><td>{N(tT.g)}</td><td>{N(tT.c)}</td><td>{N(tT.c - tT.gs)}</td><td>{N(tT.gs)}</td><td>{N(tT.g - tT.c)}</td><td>{N(tT.rf)}</td><td>{pc(tT.g ? tT.c / tT.g : null, 2)}</td><td /><td>{N(tT.sn)}</td><td>{N(tT.st)}</td></tr>
         </tbody></table></div></div>
       {imp && <ImportModal onClose={() => setImp(false)} onDone={(t) => { setImp(false); setToast(t); setTimeout(() => setToast(''), 9000); }} />}
       {toast && <div id="toast" className="on">{toast}</div>}

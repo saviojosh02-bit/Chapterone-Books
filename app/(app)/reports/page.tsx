@@ -39,7 +39,7 @@ export default async function Reports({ searchParams }: { searchParams: SP }) {
       </div>
       <div className="card">
         <FilterBar filters={[
-          { name: 'fy', label: 'Financial year', options: fys.map((y) => ({ value: String(y), label: fyLabel(y) })) },
+          { name: 'fy', label: 'Financial year', current: String(fy), options: fys.map((y) => ({ value: String(y), label: fyLabel(y) })) },
           { name: 'q', label: 'Quarter', allLabel: 'Full year', options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `Q${n} (${['Apr–Jun', 'Jul–Sep', 'Oct–Dec', 'Jan–Mar'][n - 1]})` })) },
           { name: 'pm', label: 'Month', allLabel: q ? 'Whole quarter' : 'All months', options: monthsForPick.map((m) => ({ value: m, label: monthLabel(m) })) },
           { name: 'entity', label: 'Entity', allLabel: 'All entities', options: ref.entities.map((x) => ({ value: String(x.id), label: x.name })) },
