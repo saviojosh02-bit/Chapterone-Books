@@ -444,3 +444,21 @@ CREATE TABLE IF NOT EXISTS fin_meta_month (
   rows jsonb NOT NULL DEFAULT '[]',
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Revenue imports: Zoho Books files (accrual and cash) per month + entity. The total is read from the
+-- files; the vertical split is typed by an admin and mirrored into revenue_entries once it tallies.
+CREATE TABLE IF NOT EXISTS revenue_imports (
+  id serial PRIMARY KEY,
+  month date NOT NULL CHECK (extract(day FROM month) = 1),
+  entity_id int NOT NULL REFERENCES entities(id),
+  basis text NOT NULL CHECK (basis IN ('accrual','cash')),
+  files jsonb NOT NULL DEFAULT '[]',
+  rows_total int NOT NULL DEFAULT 0,
+  total numeric(14,2) NOT NULL,
+  split jsonb NOT NULL DEFAULT '{}',
+  imported_by int REFERENCES users(id),
+  imported_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz,
+  deleted_by int REFERENCES users(id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS revenue_imports_live ON revenue_imports (month, entity_id, basis) WHERE deleted_at IS NULL;

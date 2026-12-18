@@ -12,6 +12,8 @@ const V_COLORS: Record<string, string> = {
 };
 const vColor = (name: string) => V_COLORS[name] ?? '#5B6478';
 import Icon from '@/components/Icon';
+import { IMPORT_EVENT, type Imp } from './RevenueImport';
+import { acctName } from './labels';
 
 type Ent = { id: number; name: string; short_name: string };
 type Bu = { id: number; name: string };
@@ -34,7 +36,7 @@ const nice = (x: number) => { const p = Math.pow(10, Math.floor(Math.log10(x))),
 const rate = (a: Agg) => (a.inv && a.cash != null ? a.cash / a.inv : null);
 const Cell = ({ v }: { v: number | null }) => (v == null ? <span className="muted">Not entered</span> : <>{W0(v)}</>);
 
-export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }: { fy: number; fyOptions: number[]; entities: Ent[]; bus: Bu[]; rows: Row[] }) {
+export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows, imports, isAdmin }: { fy: number; fyOptions: number[]; entities: Ent[]; bus: Bu[]; rows: Row[]; imports: Imp[]; isAdmin: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState(0);
   const [m, setM] = useState('');
@@ -93,7 +95,17 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
       {entities.map((e, i) => <span key={e.id}><i style={{ background: i ? SKY : NAVY }} />{e.short_name} <b>{W0(Ea[i]?.[k])}</b></span>)}
     </div>
   );
-  const openEntry = () => window.dispatchEvent(new Event('revenue-entry:open'));
+  const openImport = (detail: { mode: 'new' } | { mode: 'replace' | 'split' | 'delete'; e: number; m: string } = { mode: 'new' }) => window.dispatchEvent(new CustomEvent(IMPORT_EVENT, { detail }));
+  const tallied = (i: Imp) => Object.keys(i.split).length > 0 && Math.round(Object.values(i.split).reduce((a, x) => a + x, 0) * 100) === Math.round(i.total * 100);
+  const liveImps = imports.filter((i) => !i.deleted);
+  const groups = Array.from(new Set(liveImps.map((i) => `${i.m}|${i.e}`))).map((k) => { const [mo, e] = k.split('|'); return { m: mo, e: +e, a: liveImps.find((i) => i.m === mo && i.e === +e && i.basis === 'accrual'), c: liveImps.find((i) => i.m === mo && i.e === +e && i.basis === 'cash') }; });
+  const pending = groups.filter((g) => [g.a, g.c].some((x) => x && !tallied(x)));
+  const deleted = imports.filter((i) => i.deleted);
+  const entOf = (id: number) => entities.find((e) => e.id === id)!;
+  async function restore(id: number) {
+    const r = await fetch(`/api/revenue/imports/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restore' }) });
+    if (!r.ok) alert((await r.json().catch(() => ({}))).error || 'Could not restore'); else router.refresh();
+  }
 
   return (
     <div className="rv rv2">
@@ -109,7 +121,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
       </div>
 
       {t.inv == null && t.cash == null && (
-        <div className="rv2-empty">No revenue entered for {pshort}{vname ? ` · ${vname}` : ''} yet. <button type="button" onClick={openEntry}>＋ Add a month</button></div>
+        <div className="rv2-empty">No revenue entered for {pshort}{vname ? ` · ${vname}` : ''} yet.{isAdmin && <button type="button" onClick={() => openImport()}>＋ Import Invoice</button>}</div>
       )}
       <div className="rv2-top">
         <div className="card rv2-hero">
@@ -120,13 +132,13 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
             </div>
             <div className="rv2-per"><span>Period</span><b>{plabel}{vname ? ` · ${vname}` : ''}</b></div>
           </div>
-          <div className="rv2-k">Billed · accrual</div>
+          <div className="rv2-k">Accrual</div>
           <div className="rv2-big">{W0(t.inv ?? 0)}</div>
           <GChip g={gB} />
           {!ent && <EntSplit k="inv" />}
           <div className="rv2-row end">
             <div className="rv2-acts">
-              <button type="button" className="btn" onClick={openEntry}>＋ Monthly entry</button>
+              {isAdmin && <button type="button" className="btn" onClick={() => openImport()}>＋ Import Invoice</button>}
               <span className="rv2-out">Avg {W0(en.length ? Math.round((t.inv ?? 0) / en.length) : 0)} / month</span>
             </div>
             <a href="#rv-tables" className="rv2-arrow" aria-label="Go to tables" title="Go to tables">↗</a>
@@ -193,6 +205,19 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
         <Chart cats={all.map(mm)} inv={mAll.map((a) => a.inv)} cash={mAll.map((a) => a.cash)} active={all.map((mo) => pm.includes(mo))} onPick={(i) => pickMonth(all[i])} />
       </div>
 
+      {isAdmin && pending.length > 0 && (
+        <div className="card section">
+          <div className="rv2-h"><span className="rv2-ic"><Icon name="plus" size={16} /></span><h2>Pending vertical split</h2><span className="rv2-tag">{pending.length} to finish</span></div>
+          <div className="table-wrap rv2-table"><table>
+            <thead><tr><th>Month</th><th>Account</th><th className="num">Accrual</th><th className="num">Cash</th><th>Status</th><th /></tr></thead>
+            <tbody>{pending.map((g) => <tr key={`${g.m}${g.e}`}><td>{ml(g.m)}</td><td>{acctName(entOf(g.e))}</td>
+              <td className="num">{g.a ? W0(g.a.total) : <span className="muted">not uploaded</span>}</td><td className="num">{g.c ? W0(g.c.total) : <span className="muted">not uploaded</span>}</td>
+              <td><span className="ri-pill warn">Split pending</span></td>
+              <td style={{ whiteSpace: 'nowrap' }}><button type="button" className="lk" onClick={() => openImport({ mode: 'split', e: g.e, m: g.m })}>Split by vertical</button> · <button type="button" className="lk" onClick={() => openImport({ mode: 'replace', e: g.e, m: g.m })}>Replace files</button> · <button type="button" className="lk bad" onClick={() => openImport({ mode: 'delete', e: g.e, m: g.m })}>Delete month</button></td></tr>)}</tbody>
+          </table></div>
+        </div>
+      )}
+
       <div className="card section" id="rv-tables">
         <div className="rv2-h"><div className="rv2-seg">
           <button type="button" className={tab === 'month' ? 'on' : ''} onClick={() => setTab('month')}>Month-wise</button>
@@ -201,13 +226,16 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
         </div>{tab === 'month' && <span className="muted small" style={{ marginLeft: 'auto' }}>Click a month to filter the dashboard</span>}</div>
         <div className="table-wrap rv2-table"><table>
           {tab === 'month' && <>
-            <thead><tr><th>Month</th><th className="num">Billed</th><th className="num">Cash received</th><th className="num">Collection rate</th></tr></thead>
+            <thead><tr><th>Month</th>{E.map((e) => <Fragment key={e}><th className="num">{acctName(entOf(e))}<br />Accrual</th><th className="num">{acctName(entOf(e))}<br />Cash</th></Fragment>)}<th className="num">Total accrual</th><th className="num">Total cash</th><th className="num">Collection rate</th>{isAdmin && <th>Manage</th>}</tr></thead>
             <tbody>
-              {tableMonths.map((mo) => { const a = agg([mo]); return (
+              {tableMonths.map((mo) => { const a = agg([mo]); const mg = groups.filter((g) => g.m === mo && [g.a, g.c].some((x) => x && tallied(x))); return (
                 <tr key={mo} className={mo === m ? 'rv-cur' : ''}><td><a href="#" onClick={(e) => { e.preventDefault(); pickMonth(mo); }}>{ml(mo)}</a></td>
-                  <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td></tr>); })}
+                  {E.map((e) => { const x = agg([mo], [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
+                  <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td>
+                  {isAdmin && <td>{mg.map((g) => <div key={g.e} style={{ whiteSpace: 'nowrap' }}>{acctName(entOf(g.e))} · <button type="button" className="lk" onClick={() => openImport({ mode: 'split', e: g.e, m: mo })}>Edit split</button> · <button type="button" className="lk" onClick={() => openImport({ mode: 'replace', e: g.e, m: mo })}>Replace files</button> · <button type="button" className="lk bad" onClick={() => openImport({ mode: 'delete', e: g.e, m: mo })}>Delete</button></div>)}</td>}</tr>); })}
               <tr className="total"><td>{tableMonths.length === 12 ? fyl(fy) : `Q${all.indexOf(tableMonths[0]) / 3 + 1} total`}</td>
-                <td className="num"><Cell v={tt.inv} /></td><td className="num"><Cell v={tt.cash} /></td><td className="num">{pct(rate(tt))}</td></tr>
+                {E.map((e) => { const x = agg(tableMonths, [e]); return <Fragment key={e}><td className="num"><Cell v={x.inv} /></td><td className="num"><Cell v={x.cash} /></td></Fragment>; })}
+                <td className="num"><Cell v={tt.inv} /></td><td className="num"><Cell v={tt.cash} /></td><td className="num">{pct(rate(tt))}</td>{isAdmin && <td />}</tr>
             </tbody></>}
           {tab === 'quarter' && <>
             <thead><tr><th>Quarter</th><th className="num">Billed</th><th className="num">Cash received</th><th className="num">Collection rate</th></tr></thead>
@@ -215,7 +243,7 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
               <tr key={n} className={q === n ? 'rv-cur' : ''}><td><a href="#" onClick={(e) => { e.preventDefault(); setQ(n); setM(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Q{n}</a> <span className="muted">{QN[n - 1]}</span></td>
                 <td className="num"><Cell v={a.inv} /></td><td className="num"><Cell v={a.cash} /></td><td className="num">{pct(rate(a))}</td></tr>); })}</tbody></>}
           {tab === 'bu' && <>
-            <thead><tr><th>Business unit</th>{entities.map((e) => <Fragment key={e.id}><th className="num">{e.short_name} · Billed</th><th className="num">{e.short_name} · Cash</th></Fragment>)}
+            <thead><tr><th>Business unit</th>{entities.map((e) => <Fragment key={e.id}><th className="num">{acctName(e)} · Accrual</th><th className="num">{acctName(e)} · Cash</th></Fragment>)}
               <th className="num">Total billed</th><th className="num">Billing %</th><th className="num">Total cash</th><th className="num">Collection %</th></tr></thead>
             <tbody>
               {B.map((b) => { const a = Ba.get(b)!; return (
@@ -228,6 +256,12 @@ export default function RevenueDashboard({ fy, fyOptions, entities, bus, rows }:
             </tbody></>}
         </table></div>
       </div>
+      {isAdmin && deleted.length > 0 && (
+        <div className="card section">
+          <div className="rv2-h"><h2>Recently deleted</h2><span className="rv2-tag">kept for recovery</span></div>
+          <div className="table-wrap rv2-table"><table><tbody>{deleted.map((d) => <tr key={d.id}><td>{ml(d.m)}</td><td>{acctName(entOf(d.e))}</td><td>{d.basis === 'accrual' ? 'Accrual' : 'Cash'}</td><td className="num">{W0(d.total)}</td><td className="num"><button type="button" className="lk" onClick={() => restore(d.id)}>Restore</button></td></tr>)}</tbody></table></div>
+        </div>
+      )}
     </div>
   );
 }
