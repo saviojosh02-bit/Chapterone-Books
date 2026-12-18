@@ -15,15 +15,19 @@ export function RzFlags({ st: all, where }: { st: RzStatus[]; where: 'razorpay' 
   const bank = by('bank'), rz = by('rz'), none = by('none'), chk = by('check');
   if (!bank.length && !rz.length && !none.length && !chk.length) return null;
   const list = (xs: RzStatus[]) => xs.map((x) => ml(x.m)).join(', ');
-  const due = ' Due by the 5th of the next month.';
+  const day = +new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', day: 'numeric' });
+  const urgent = day > 5; // 1st to 5th: normal reminder; after the 5th still missing: red, important
+  const due = '';
+  const cls = urgent ? 'fl red' : 'fl';
+  const tag = urgent ? <em className="imp">IMPORTANT · OVERDUE</em> : null;
   return (
     <div className="rzfl">
-      {bank.length > 0 && <div className="fl"><i>!</i><div><b>{where === 'razorpay' ? 'Bank statement pending' : 'Razorpay settlements waiting for a bank statement'}</b>
+      {bank.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>{where === 'razorpay' ? 'Bank statement pending' : 'Razorpay settlements waiting for a bank statement'}</b>
         <span>{list(bank)}: {bank.reduce((a, x) => a + x.sn, 0)} Razorpay settlements, ₹{N(bank.reduce((a, x) => a + x.sAmt, 0))}, have no bank statement yet. {where === 'razorpay' ? <>Upload it in <Link href="/bank">Banking</Link></> : 'Upload it here'} and they match automatically.{due}</span></div></div>}
-      {rz.length > 0 && <div className="fl"><i>!</i><div><b>{where === 'razorpay' ? 'Razorpay report pending' : 'Bank credits waiting for the Razorpay report'}</b>
+      {rz.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>{where === 'razorpay' ? 'Razorpay report pending' : 'Bank credits waiting for the Razorpay report'}</b>
         <span>{list(rz)}: the bank statement is in{rz.some((x) => x.bn) ? ` (${rz.reduce((a, x) => a + x.bn, 0)} Razorpay credits, ₹${N(rz.reduce((a, x) => a + x.bAmt, 0))})` : ''} but the Razorpay report is not. {where === 'razorpay' ? 'Upload the report here' : <>Upload it in <Link href="/razorpay">Razorpay</Link></>} and they match automatically.{due}</span></div></div>}
-      {none.length > 0 && <div className="fl"><i>!</i><div><b>Nothing uploaded yet</b><span>{list(none)}: neither the Razorpay report nor the bank statement is in.{due}</span></div></div>}
-      {chk.length > 0 && <div className="fl"><i>!</i><div><b>Settlements to check</b>
+      {none.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>Nothing uploaded yet</b><span>{list(none)}: neither the Razorpay report nor the bank statement is in.{due}</span></div></div>}
+      {chk.length > 0 && <div className={cls}><i>!</i><div>{tag}<b>Settlements to check</b>
         <span>{chk.map((x) => `${ml(x.m)}: ${x.sn - x.matched} of ${x.sn} settlements not found in the bank${x.bn !== x.sn ? `, bank shows ${x.bn} Razorpay credits` : ''}`).join('; ')}.</span></div></div>}
     </div>
   );

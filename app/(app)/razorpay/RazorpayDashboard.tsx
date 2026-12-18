@@ -132,7 +132,7 @@ export default function RazorpayDashboard({ rows, statuses, isAdmin, cur }: { ro
         <div className="card"><Hd ic="!" t="Important points" /><ul className="rzpts">{pts.map((p, i) => <li key={i}>{p}</li>)}</ul></div>
       </div>
       <div className="rz2 c">
-        <div className="card"><Hd ic="▤" t="Mapped to Expenses"><span className="rv2-tag">Booked once, from this report</span></Hd>
+        <div className="card"><Hd ic="▤" t="Mapped to Expenses"></Hd>
           <div className="table-wrap"><table><thead><tr><th>Month</th><th>Gateway fee excl. GST</th><th>GST on charges</th><th>Total charges</th><th>Expenses</th></tr></thead><tbody>
             {expRows.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'left' }}>Charges from April 2026 appear here once the Razorpay report is uploaded</td></tr>}
             {expRows.map((r) => <tr key={r.m}><td>{ml(r.m)}</td><td>{N(r.fee - r.gst)}</td><td>{N(r.gst)}</td><td>{N(r.fee)}</td><td><span className="rzc ok">Booked</span></td></tr>)}
