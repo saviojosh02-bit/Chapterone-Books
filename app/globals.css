@@ -800,7 +800,7 @@ select.rzcs{border:1px solid #E3E7F0;background:#fff;font:600 12.5px var(--font)
 .ix-t td,.ix-t th{white-space:nowrap}.ix-t .num{text-align:right}
 .ix-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 .ix-st{font-size:12px;padding:2px 9px;border-radius:999px;background:#EEF1F8}
-.ix-st.Active{background:#E3F6EC;color:#12744A}.ix-st.NewAdmission{background:#E4ECFF;color:#2A5BD6}.ix-st.Inactive{background:#F1F2F5;color:#6B7280}.ix-st.Needsupdate{background:#FFF1DC;color:#B45309}
+.ix-st.Active{background:#E3F6EC;color:#12744A}.ix-st.NewAdmission{background:#E4ECFF;color:#2A5BD6}.ix-st.Inactive{background:#F1F2F5;color:#6B7280}.ix-lk{color:inherit;text-decoration:none}.ix-lk:hover{color:#2A5BD6;text-decoration:underline}.ix-st.Needsupdate{background:#FFF1DC;color:#B45309}
 .ix-form{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.ix-form{grid-template-columns:1fr}}
 .ix-sec{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6B7A99;margin:18px 0 8px}

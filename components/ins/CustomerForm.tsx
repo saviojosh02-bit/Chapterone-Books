@@ -28,7 +28,7 @@ export default function CustomerForm({ initial, rates, editId }: { initial?: Cus
   const subj = lines.reduce((s, l) => s + num(l).subjects, 0);
   const hours = lines.reduce((s, l) => s + num(l).subjects * num(l).batch, 0);
   const fx = cur ? rates[cur] ?? 0 : 0;
-  const setStatus = (s: string) => setF((p) => ({ ...p, status: s, inactive_date: s === 'Inactive' ? p.inactive_date || today() : '' }));
+  const setStatus = (s: string) => setF((p) => ({ ...p, status: s, inactive_date: s === 'Inactive' ? p.inactive_date || today() : '', start_date: initial?.status === 'Inactive' && (s === 'Active' || s === 'New Admission') ? today() : p.start_date }));
   const toggle = (v: string) => setLines((p) => (p.some((l) => l.vertical === v) ? p.filter((l) => l.vertical !== v) : [...p, { vertical: v, subjects: '1', rate: '', batch: '4' }]));
   const setLine = (v: string, k: keyof Line, val: string) => setLines((p) => p.map((l) => (l.vertical === v ? { ...l, [k]: val } : l)));
   async function save() {

@@ -31,8 +31,16 @@ export const PATCH = handler(async (req) => {
   if (!ids.length) throw new HttpError(400, 'Tick at least one student');
   if (b.action === 'delete') await sql`DELETE FROM ins_customers WHERE id = ANY(${ids})`;
   else if (b.action === 'status' && ['Active', 'Inactive', 'New Admission', 'Needs update'].includes(String(b.status))) {
-    await sql`UPDATE ins_customers SET status = ${String(b.status)}, updated_at = now(),
-      inactive_date = CASE WHEN ${String(b.status)} = 'Inactive' THEN COALESCE(inactive_date, CURRENT_DATE) ELSE NULL END WHERE id = ANY(${ids})`;
+    const st = String(b.status);
+    if (st === 'Active' || st === 'New Admission') {
+      // Coming back from Inactive is a new joining: New Admission with today's start date (India time). The earlier joining and churn stay in the history.
+      await sql`UPDATE ins_customers SET
+        start_date = CASE WHEN status = 'Inactive' THEN (now() AT TIME ZONE 'Asia/Kolkata')::date ELSE start_date END,
+        status = CASE WHEN status = 'Inactive' THEN 'New Admission' ELSE ${st} END, inactive_date = NULL, updated_at = now() WHERE id = ANY(${ids})`;
+    } else {
+      await sql`UPDATE ins_customers SET status = ${st}, updated_at = now(),
+        inactive_date = CASE WHEN ${st} = 'Inactive' THEN COALESCE(inactive_date, (now() AT TIME ZONE 'Asia/Kolkata')::date) ELSE NULL END WHERE id = ANY(${ids})`;
+    }
   } else throw new HttpError(400, 'Unknown action');
   await audit(user.id, `insights.customers.${b.action}`, { ids });
   return NextResponse.json({ ok: true });
