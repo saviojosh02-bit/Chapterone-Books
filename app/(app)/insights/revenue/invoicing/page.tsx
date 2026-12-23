@@ -48,22 +48,22 @@ export default async function Invoicing() {
       <Banner title={`${mn} · Open`} sub="" pct={allPct}>
         {u.role === 'admin' && <CloseMonth label={`Close ${mn.split(' ')[0]}`} monthName={mn} sum={sumP} />}
       </Banner>
-      <div className="rv-kgl">Active customers</div>
+      <div className="rv-kgl" style={{ margin: '16px 0 18px' }}>Active customers</div>
       <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 0 }}>
         <Stat icon="users" color="b" label="Active customers" value={String(act.length)} href="/insights/revenue/customers/all?status=Active" />
-        <Stat icon="check" color="g" label="Invoices raised" value={String(aS.length)} foot={`${Math.round(pct)}% of customers`} />
+        <Stat icon="check" color="g" label="Invoices raised" value={String(aS.length)} />
         <Stat icon="clock" color="o" label="Invoices pending" value={String(aP.length)} />
-        <Stat icon="dollar" color="b" label="Total MRR" value={rs(aT)} foot="Active customers only" />
-        <Stat icon="dollar" color="g" label="Raised MRR" value={rs(aR)} foot={`${Math.round(mp)}% of MRR`} />
+        <Stat icon="dollar" color="b" label="Total MRR" value={rs(aT)} />
+        <Stat icon="dollar" color="g" label="Raised MRR" value={rs(aR)} />
         <Stat icon="dollar" color="o" label="Pending MRR" value={rs(sum(aP, exp))} />
       </div>
-      <div className="rv-kgl">New admissions · {mn}</div>
+      <div className="rv-kgl" style={{ margin: '16px 0 18px' }}>New admissions · {mn}</div>
       <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 0 }}>
         <Stat icon="users" color="b" label="New admissions" value={String(neu.length)} href="/insights/revenue/customers/all?status=New%20Admission" />
         <Stat icon="check" color="g" label="Invoices raised" value={String(nS.length)} foot={rs(nR)} />
         <Stat icon="clock" color="o" label="Not raised" value={String(nP.length)} foot={nP.length ? `${rs(sum(nP, exp))} · reason needed` : 'None'} />
       </div>
-      <div className="rv-kgl">Total raised so far</div>
+      <div className="rv-kgl" style={{ margin: '16px 0 18px' }}>Total raised so far</div>
       <div className="uk-card" style={{ marginBottom: 14 }}><table className="ix-t"><thead><tr><th></th><th className="num">Customers</th><th className="num">Invoices raised</th><th className="num">Pending</th><th className="num">Raised MRR</th><th className="num">Pending MRR</th><th className="num">Short-billed</th></tr></thead>
         <tbody>
           {trow('Active customers', act.length, aS.length, aP.length, aR, sum(aP, exp), aShort ? rs(aShort) : '—')}
