@@ -75,6 +75,9 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
   let lastAct: number | null = null; for (const k of ms) { const a = act(k); if (a != null) lastAct = a; }
   const rows = ms.map((mk) => ({ mk, f: fig(mk) }));
   const mlabel = (mk: string) => `${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}`;
+  // The "Joining vs Register" column shows only when some month on screen disagrees with its register.
+  const mismatch = () => rows.some(({ mk, f }) => { const g = reg.get(mk); return !v && g != null && g !== f.joined; });
+  const showChk = mismatch();
   const chk = (mk: string, j: number) => { if (v) return <>—</>; const g = reg.get(mk); if (g == null) return <>—</>; return g === j ? <span className="cj-dl cj-up">✓ matches</span> : <span className="cj-dl cj-dn">Register joining {g}</span>; };
 
   const chartRows = cms.map((mk) => ({ m: mk, ji: fig(mk).joined_inr, ci: fig(mk).churned_inr }));
@@ -131,9 +134,9 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
       </div>
       <div className="uk-card" id="cj-months"><h2>Month-wise trend</h2>
         <table className="ix-t cj-mt"><thead><tr><th>Month</th><th className="num">Joining</th><th className="num">Joining revenue</th><th className="num">Churn</th><th className="num">Churn revenue</th><th className="num">Net students</th><th className="num">Net MRR</th>
-          <th className="num" title="Students on the register at the end of the month: Aug–Nov from each month's register, December live, April–July worked back from August">Active students at month end ⓘ</th><th className="num">Joining vs Register</th></tr></thead>
-          <tbody>{rows.map(({ mk, f }) => <tr key={mk}><td>{mlabel(mk)}</td><td className="num">{f.joined}</td><td className="num">{num(f.joined_inr)}</td><td className="num">{f.churned}</td><td className="num">{num(f.churned_inr)}</td><td className="num">{sg(f.joined - f.churned)}</td><td className="num">{num(f.joined_inr - f.churned_inr)}</td><td className="num"><b>{act(mk) ?? '—'}</b></td><td className="num">{chk(mk, f.joined)}</td></tr>)}
-            <tr className="cj-tot"><td>Total</td><td className="num">{A.jn}</td><td className="num">{num(A.jm)}</td><td className="num">{A.cn}</td><td className="num">{num(A.cm)}</td><td className="num">{sg(net)}</td><td className="num">{num(A.jm - A.cm)}</td><td className="num">{lastAct ?? '—'}</td><td /></tr></tbody></table>
+          <th className="num" title="Students on the register at the end of the month: Aug–Nov from each month's register, December live, April–July worked back from August">Active students at month end ⓘ</th>{showChk && <th className="num">Joining vs Register</th>}</tr></thead>
+          <tbody>{rows.map(({ mk, f }) => <tr key={mk}><td>{mlabel(mk)}</td><td className="num">{f.joined}</td><td className="num">{num(f.joined_inr)}</td><td className="num">{f.churned}</td><td className="num">{num(f.churned_inr)}</td><td className="num">{sg(f.joined - f.churned)}</td><td className="num">{num(f.joined_inr - f.churned_inr)}</td><td className="num"><b>{act(mk) ?? '—'}</b></td>{showChk && <td className="num">{chk(mk, f.joined)}</td>}</tr>)}
+            <tr className="cj-tot"><td>Total</td><td className="num">{A.jn}</td><td className="num">{num(A.jm)}</td><td className="num">{A.cn}</td><td className="num">{num(A.cm)}</td><td className="num">{sg(net)}</td><td className="num">{num(A.jm - A.cm)}</td><td className="num">{lastAct ?? '—'}</td>{showChk && <td />}</tr></tbody></table>
         {vNote && <p className="cj-note">With a vertical selected, country figures for months before December are not available.</p>}
       </div>
       <div className="uk-card cj-wide"><h2>Country-wise performance</h2><Tbl data={cRows} first="Country" tj={A.jn} /></div>
