@@ -13,7 +13,7 @@ const L = (n: number) => '₹' + (n / 100000).toFixed(1) + 'L';
 const RT = ['AUD', 'GBP', 'USD', 'EUR', 'NZD', 'CAD'], RB = ['#E4ECFF', '#DFF6EB', '#FFEBCB', '#EDE6FF', '#FFE3E3', '#DDF1F8'];
 
 function Pill({ cur, prev }: { cur: number; prev: number }) {
-  if (!prev) return null;
+  if (!(prev > 0)) return null;
   const d = ((cur - prev) / prev) * 100;
   return <span className={`rv-dp ${d >= 0 ? 'up' : 'dn'}`}>{d >= 0 ? '▲' : '▼'} {Math.abs(d).toFixed(2)}%</span>;
 }
@@ -39,7 +39,11 @@ export default async function SummaryPage() {
   const act = all.filter((c) => c.status === 'Active'), nw = all.filter((c) => c.status === 'New Admission'), ina = all.filter((c) => c.status === 'Inactive');
   const am = sum(act, mrr), nm = sum(nw, mrr), tot = am + nm, as = sum(act, subj), ns = sum(nw, subj), lost = sum(ina, mrr);
   const last = hist.filter((h) => h.ym < ym).at(-1);
-  const lastV = last ? last.em + last.nm : 0, lastN = last ? last.es + last.ns : 0, ln = last ? monthLabel(`${last.ym}-01`).split(' ')[0] : '';
+  // Churn since the last closed month: students billed in that month who are Inactive now (live status).
+  const [churn] = last ? await sql<{ n: number; inr: number }[]>`
+    SELECT count(*)::int n, COALESCE(sum((i.snap->>'inr')::numeric),0)::float inr FROM ins_invoices i JOIN ins_customers c ON c.id = i.customer_id
+    WHERE i.month = ${last.ym + '-01'}::date AND i.snap IS NOT NULL AND c.status = 'Inactive'` : [{ n: 0, inr: 0 }];
+  const lastTotal = last ? last.em + last.nm : 0, lastBilled = last ? last.es + last.ns : 0, keptMrr = lastTotal - churn.inr, keptN = lastBilled - churn.n, keptAvg = keptN > 0 ? keptMrr / keptN : 0, ln = last ? monthLabel(`${last.ym}-01`).split(' ')[0] : '';
   const rows: MRow[] = [...hist.filter((h) => h.ym !== ym), { ym, es: act.length, ns: nw.length, em: am, nm, open: true }];
   const mn = monthLabel(month);
   const foot = (s: string) => (last ? `This month vs ${ln}` : s);
@@ -66,17 +70,17 @@ export default async function SummaryPage() {
       <div className="rv-dash">
         <div className="rv-kgrid">
           <div className="rv-kgl">Active students</div>
-          <Kc t="Active customers" v={String(act.length)} pill={<Pill cur={act.length} prev={lastN} />} foot={foot('Status Active')} href={`${A}?status=Active`} />
+          <Kc t="Active customers" v={String(act.length)} pill={<Pill cur={act.length} prev={lastBilled} />} foot={last ? `vs ${lastBilled} billed in ${ln} · ${churn.n} churned` : 'Status Active'} href={`${A}?status=Active`} />
           <Kc t="Active subjects" v={String(as)} foot="Across active customers" href={`${A}?status=Active`} />
-          <Kc t="Current MRR (INR)" v={rs(am)} pill={<Pill cur={am} prev={lastV} />} foot={foot('Active customers only')} href={`${A}?status=Active`} />
+          <Kc t="Current MRR (INR)" v={rs(am)} pill={<Pill cur={am} prev={keptMrr} />} foot={last ? `vs ${ln} students still active` : 'Active customers only'} href={`${A}?status=Active`} />
           <div className="rv-kgl">New admissions · {mn}</div>
           <Kc t="New admissions" v={String(nw.length)} foot={mn} href={`${A}?status=New%20Admission`} />
           <Kc t="New admissions active subjects" v={String(ns)} foot={mn} href={`${A}?status=New%20Admission`} />
           <Kc t="New admission current MRR (INR)" v={rs(nm)} foot={mn} href={`${A}?status=New%20Admission`} />
           <div className="rv-kgl">Overall</div>
-          <Kc t="Total MRR (INR)" v={rs(tot)} pill={<Pill cur={tot} prev={lastV} />} hi foot={foot('Current MRR + new admission MRR')} href={A} />
-          <Kc t="Average MRR / active customer" v={rs(avg)} pill={<Pill cur={avg} prev={lastN ? lastV / lastN : 0} />} foot={foot('Current MRR ÷ active customers')} href={`${A}?status=Active`} />
-          <Kc t="Inactive customers" v={String(ina.length)} foot={`${rs(lost)}/mo lost`} href={`${A}?status=Inactive`} />
+          <Kc t="Total MRR (INR)" v={rs(tot)} pill={<Pill cur={tot} prev={lastTotal} />} hi foot={foot('Current MRR + new admission MRR')} href={A} />
+          <Kc t="Average MRR / active customer" v={rs(avg)} pill={<Pill cur={avg} prev={keptAvg} />} foot={last ? `vs ${ln} students still active` : 'Current MRR ÷ active customers'} href={`${A}?status=Active`} />
+          <Kc t="Inactive customers" v={String(ina.length)} foot={last ? `${churn.n} churned since ${ln} · ${rs(churn.inr)}/mo` : `${rs(lost)}/mo lost`} href={`${A}?status=Inactive`} />
         </div>
         <div className="uk-card rv-side"><div className="ix-head"><h2>Revenue by vertical</h2><span className="muted">Active, rough MRR</span></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18, alignItems: 'center', marginTop: 16 }}>
