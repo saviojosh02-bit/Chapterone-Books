@@ -5,13 +5,13 @@ import CardRow from '@/components/CardRow';
 export const metadata = { title: 'Insights · Chapterone Academy' };
 
 const ART = [
-  'radial-gradient(circle at 22% 78%,#FF3B1F 0,transparent 46%),radial-gradient(circle at 78% 28%,#FFB347 0,transparent 42%),radial-gradient(circle at 55% 55%,#B3122B 0,transparent 60%),#2A0A12',
-  'radial-gradient(circle at 25% 75%,#2A7BE8 0,transparent 48%),radial-gradient(circle at 80% 25%,#9AD0FF 0,transparent 40%),radial-gradient(circle at 55% 55%,#1B3FB5 0,transparent 60%),#0B1A4A',
-  'radial-gradient(circle at 25% 75%,#8B5CF6 0,transparent 48%),radial-gradient(circle at 78% 25%,#F0ABFC 0,transparent 40%),radial-gradient(circle at 55% 55%,#5B21B6 0,transparent 60%),#1E0B3A',
-  'radial-gradient(circle at 25% 75%,#14B8A6 0,transparent 48%),radial-gradient(circle at 78% 25%,#A7F3D0 0,transparent 40%),radial-gradient(circle at 55% 55%,#0F766E 0,transparent 60%),#06302C',
-  'radial-gradient(circle at 25% 75%,#F59E0B 0,transparent 48%),radial-gradient(circle at 78% 25%,#FDE68A 0,transparent 40%),radial-gradient(circle at 55% 55%,#D97706 0,transparent 60%),#3A1F04',
-  'radial-gradient(circle at 25% 75%,#EC4899 0,transparent 48%),radial-gradient(circle at 78% 25%,#FBCFE8 0,transparent 40%),radial-gradient(circle at 55% 55%,#BE185D 0,transparent 60%),#3A0A24',
-  'radial-gradient(circle at 25% 75%,#22C55E 0,transparent 48%),radial-gradient(circle at 78% 25%,#BBF7D0 0,transparent 40%),radial-gradient(circle at 55% 55%,#15803D 0,transparent 60%),#06280F',
+  'radial-gradient(circle at 24% 80%,#2A5BD6 0,transparent 50%),radial-gradient(circle at 80% 24%,#9AD0FF 0,transparent 44%),radial-gradient(circle at 55% 55%,#1B3FB5 0,transparent 62%),#0F2E8A',
+  'radial-gradient(circle at 24% 80%,#3B82F6 0,transparent 50%),radial-gradient(circle at 80% 24%,#BFE3FF 0,transparent 44%),radial-gradient(circle at 55% 55%,#2563EB 0,transparent 62%),#1746B8',
+  'radial-gradient(circle at 24% 80%,#4F6BFF 0,transparent 50%),radial-gradient(circle at 80% 24%,#C7D2FE 0,transparent 44%),radial-gradient(circle at 55% 55%,#3347D6 0,transparent 62%),#1E2C94',
+  'radial-gradient(circle at 24% 80%,#0EA5E9 0,transparent 50%),radial-gradient(circle at 80% 24%,#B9ECFF 0,transparent 44%),radial-gradient(circle at 55% 55%,#1E78D6 0,transparent 62%),#0E3F8F',
+  'radial-gradient(circle at 24% 80%,#2F6BFF 0,transparent 50%),radial-gradient(circle at 80% 24%,#A5C8FF 0,transparent 44%),radial-gradient(circle at 55% 55%,#1F4FD8 0,transparent 62%),#10388F',
+  'radial-gradient(circle at 24% 80%,#5B7CFA 0,transparent 50%),radial-gradient(circle at 80% 24%,#DDE6FF 0,transparent 44%),radial-gradient(circle at 55% 55%,#3A57D8 0,transparent 62%),#22349A',
+  'radial-gradient(circle at 24% 80%,#1D9BF0 0,transparent 50%),radial-gradient(circle at 80% 24%,#A8DEFF 0,transparent 44%),radial-gradient(circle at 55% 55%,#1768C9 0,transparent 62%),#0C3C86',
 ];
 const MODULES: { name: string; text: string; tag: string; art: string; href?: string }[] = [
   { name: 'Customer and Revenue Analytics', text: 'Every student, every invoice and every month: customers, invoicing, revenue summary, joining and churn, and the monthly register.', tag: 'Customers · Revenue', art: ART[0], href: '/insights/revenue' },

@@ -1038,3 +1038,11 @@ a.rv-kc{transition:transform .12s,box-shadow .12s}a.rv-kc:hover{transform:transl
 .fc-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end}
 .fc-foot span{display:flex;align-items:baseline;gap:7px}.fc-foot b{font-size:46px;font-weight:500;line-height:1;letter-spacing:-.03em}.fc-foot small{font-size:15px;color:#BDBDBD}
 .fc-foot em{font-style:normal;font-size:15px;font-weight:600;color:#fff;padding-bottom:4px}.fc.off .fc-foot em{color:#9A9A9A;font-weight:500;font-size:13px}.fc-foot em i{font-style:normal}
+/* Insights home: white and blue theme for the folder cards */
+.fc{border:9px solid #fff;background:#fff;box-shadow:0 14px 34px rgba(31,85,214,.16)}.fc.on:hover{box-shadow:0 26px 50px rgba(31,85,214,.28)}
+.fc-body,.fc-tab,.fc-tab::after{background:#fff}.fc-body{border-radius:0 28px 0 0}
+.fc-body h2{color:#10224F}.fc-body p{color:#5A6784}
+.fc-foot b{color:#10224F}.fc-foot small{color:#6A7488}.fc-foot em{color:#2A5BD6}
+.fc.off .fc-foot em{color:#6A7488;background:#F2F4F9;border-radius:99px;padding:5px 12px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.fc.off .fc-art{filter:saturate(.7) brightness(1)}
+.fc.on .fc-foot em i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#2A5BD6;color:#fff;margin-left:6px;font-style:normal}
