@@ -38,7 +38,9 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
   const fy = Number(sp.fy) || (tm >= 4 ? ty : ty - 1);
   const q = QM[Number(sp.q)] ? String(Number(sp.q)) : '';
   const pool = q ? QM[Number(q)] : ALL_M;
-  const m = pool.includes(Number(sp.m)) ? String(Number(sp.m)) : '';
+  // Opened fresh (no filter chosen yet) it shows the current month; choosing a filter keeps what was chosen, and "All months" stays all.
+  const fresh = !sp.fy && !sp.q && !sp.m && !sp.v;
+  const m = fresh ? String(tm) : pool.includes(Number(sp.m)) ? String(Number(sp.m)) : '';
   const v = (VERTICALS as readonly string[]).includes(sp.v ?? '') ? (sp.v as string) : '';
   const fm = (mo: number) => (mo >= 4 ? `${fy}-${String(mo).padStart(2, '0')}` : `${fy + 1}-${String(mo).padStart(2, '0')}`);
   const shift = (key: string, d: number) => { let y = +key.slice(0, 4), mo = +key.slice(5) - 1 + d; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return `${y}-${String(mo + 1).padStart(2, '0')}`; };
