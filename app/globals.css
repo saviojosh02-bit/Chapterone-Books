@@ -867,5 +867,5 @@ select.rzcs{border:1px solid #E3E7F0;background:#fff;font:600 12.5px var(--font)
 
 a.uk-stat.uk-link,a.uk-vc{text-decoration:none;color:inherit;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
 a.uk-stat.uk-link:hover,a.uk-vc:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(16,40,107,.12);border-color:#C9D8F6}
-.ix-tabs{display:inline-flex;background:#EEF2FB;border-radius:999px;padding:4px;gap:2px}.ix-tabs a{padding:8px 18px;border-radius:999px;font-size:13.5px;font-weight:600;color:#4A5A7C;text-decoration:none}.ix-tabs a.on{background:#fff;color:#10286B;box-shadow:0 1px 6px rgba(16,40,107,.14)}
+.ix-seg{display:inline-flex;background:#EEF2FB;border-radius:999px;padding:4px;gap:2px}.ix-seg a{padding:8px 18px;border-radius:999px;font-size:13.5px;font-weight:600;color:#4A5A7C;text-decoration:none}.ix-seg a.on{background:#fff;color:#10286B;box-shadow:0 1px 6px rgba(16,40,107,.14)}
 a.uk-vc{display:block}

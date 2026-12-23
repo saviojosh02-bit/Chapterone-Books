@@ -4,13 +4,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, inrFmt, dmy, VCOLOR, VERTICALS, invoiceOf, hoursOf, type Cust } from './api';
 
+/** Indian financial year (April to March) of a start date, for example FY 2026-27. */
+const fyOf = (d: string | null) => { if (!d) return ''; const y = +d.slice(0, 4), m = +d.slice(5, 7), a = m >= 4 ? y : y - 1; return `FY ${a}-${String((a + 1) % 100).padStart(2, '0')}`; };
+
 export default function CustomersTable({ rows, rates, admin, initial }: { rows: Cust[]; rates: Record<string, number>; admin: boolean; initial?: { status?: string; vertical?: string } }) {
   const r = useRouter();
   const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
-  const [page, setPage] = useState(0); const [month, setMonth] = useState(''); const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
-  const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
-  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country)
-    && (!vert || x.verticals?.[vert] === 'Active') && (!month || (x.start_date ?? '').slice(0, 7) === month)), [rows, q, country, vert, month]);
+  const [page, setPage] = useState(0); const [month, setMonth] = useState(''); const [fy, setFy] = useState(''); const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
+  const ok = (x: Cust, skip = '') => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (skip === 'country' || !country || x.country === country)
+    && (skip === 'vert' || !vert || x.verticals?.[vert] === 'Active') && (skip === 'fy' || !fy || fyOf(x.start_date) === fy) && (skip === 'month' || !month || (x.start_date ?? '').slice(0, 7) === month);
+  const base = useMemo(() => rows.filter((x) => ok(x)), [rows, q, country, vert, month, fy]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Each filter only offers choices that exist for the other filters already chosen.
+  const countries = useMemo(() => [...new Set([...rows.filter((x) => ok(x, 'country')).map((x) => x.country), country].filter(Boolean))].sort() as string[], [rows, q, vert, month, fy, country]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vOpts = VERTICALS.filter((v) => v === vert || rows.some((x) => ok(x, 'vert') && x.verticals?.[v] === 'Active'));
   const count = (s: string) => base.filter((x) => s === 'All' || x.status === s).length;
   const tabbed = base.filter((x) => tab === 'All' || x.status === tab);
   const pages = Math.max(1, Math.ceil(tabbed.length / 25)); const pg = Math.min(page, pages - 1);
@@ -27,15 +33,18 @@ export default function CustomersTable({ rows, rates, admin, initial }: { rows: 
     if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
     const res = await call(`/api/insights/customers/${id}`, 'DELETE'); if (!res.ok) setMsg(res.error ?? 'Failed'); else r.refresh();
   }
-  const months = useMemo(() => [...new Set(rows.map((x) => (x.start_date ?? '').slice(0, 7)).filter(Boolean))].sort().reverse(), [rows]);
+  const fys = [...new Set([...rows.filter((x) => ok(x, 'fy')).map((x) => fyOf(x.start_date)), fy].filter(Boolean))].sort().reverse();
+  const months = [...new Set([...rows.filter((x) => ok(x, 'month')).map((x) => (x.start_date ?? '').slice(0, 7)), month].filter(Boolean))].sort().reverse();
+  const mName = (k: string) => new Date(`${k}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
     <div className="card section">
       <div className="ix-tabs">{['All', 'Active', 'New Admission', 'Inactive'].map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel([]); setPage(0); }}>{t}<em>{count(t)}</em></button>)}</div>
       <div className="ins-bar">
         <input className="ins-in" placeholder="Search name or CAS ID" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <select className="ins-in" value={country} onChange={(e) => { setCountry(e.target.value); setPage(0); }}><option value="">Any country</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
-        <select className="ins-in" value={vert} onChange={(e) => { setVert(e.target.value); setPage(0); }}><option value="">Any vertical</option>{VERTICALS.map((v) => <option key={v}>{v}</option>)}</select>
-        <select className="ins-in" value={month} onChange={(e) => { setMonth(e.target.value); setPage(0); }}><option value="">Any start month</option>{months.map((m) => <option key={m}>{m}</option>)}</select>
+        <select className="ins-in" value={vert} onChange={(e) => { setVert(e.target.value); setPage(0); }}><option value="">Any vertical</option>{vOpts.map((v) => <option key={v}>{v}</option>)}</select>
+        <select className="ins-in" value={fy} onChange={(e) => { setFy(e.target.value); setMonth(''); setPage(0); }}><option value="">Any FY period</option>{fys.map((f) => <option key={f}>{f}</option>)}</select>
+        <select className="ins-in" value={month} onChange={(e) => { setMonth(e.target.value); setPage(0); }}><option value="">Any start month</option>{months.map((m) => <option key={m} value={m}>{mName(m)}</option>)}</select>
         {admin && <Link className="btn" style={{ marginLeft: 'auto' }} href="/insights/revenue/customers/new">＋ Add customer</Link>}
       </div>
       {admin && sel.length > 0 && <div className="ix-bulk"><b>{sel.length} selected</b>
