@@ -18,11 +18,13 @@ export default function CustomerForm({ initial, rates, editId }: { initial?: Cus
     country: initial?.country ?? '', currency: initial?.currency ?? '', status: initial?.status ?? 'New Admission',
   });
   const [lines, setLines] = useState<Line[]>(toLines(initial));
+  const [final, setFinal] = useState(initial?.invoice_override != null ? String(initial.invoice_override) : '');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const up = (k: string, v: unknown) => setF((p) => ({ ...p, [k]: v }));
   const cur = f.currency || (f.country ? curOf(f.country) : '');
   const num = (l: Line) => ({ subjects: Number(l.subjects) || 0, rate: Number(l.rate) || 0, batch: Number(l.batch) || 4 });
-  const total = lines.reduce((s, l) => s + lineAmount(num(l)), 0);
+  const sumRows = lines.reduce((s, l) => s + lineAmount(num(l)), 0);
+  const total = final.trim() !== '' && Number(final) >= 0 ? Number(final) : sumRows;
   const subj = lines.reduce((s, l) => s + num(l).subjects, 0);
   const hours = lines.reduce((s, l) => s + num(l).subjects * num(l).batch, 0);
   const fx = cur ? rates[cur] ?? 0 : 0;
@@ -33,7 +35,7 @@ export default function CustomerForm({ initial, rates, editId }: { initial?: Cus
     setBusy(true); setErr('');
     if (!lines.length) { setBusy(false); setErr('Pick at least one vertical'); return; }
     const vlines: VLine[] = lines.map((l) => ({ vertical: l.vertical, ...num(l) }));
-    const body = { ...f, currency: cur || 'INR', start_date: f.start_date || null, inactive_date: f.inactive_date || null, country: f.country || null, vlines,
+    const body = { ...f, currency: cur || 'INR', start_date: f.start_date || null, inactive_date: f.inactive_date || null, country: f.country || null, vlines, invoice_override: final.trim() === '' ? null : Number(final),
       verticals: { ...(initial?.verticals ?? {}), ...Object.fromEntries(VERTICALS.filter((v) => !lines.some((l) => l.vertical === v) && initial?.verticals?.[v]).map((v) => [v, 'Inactive'])) } };
     const res = editId ? await call(`/api/insights/customers/${editId}`, 'PATCH', body) : await call('/api/insights/customers', 'POST', { customers: [body] });
     setBusy(false);
@@ -63,7 +65,8 @@ export default function CustomerForm({ initial, rates, editId }: { initial?: Cus
             <td><input type="number" min={0} step="0.01" className="ins-in" style={{ width: 96 }} value={l.rate} onChange={(e) => setLine(l.vertical, 'rate', e.target.value)} /></td>
             <td><select className="ins-in" value={l.batch} onChange={(e) => setLine(l.vertical, 'batch', e.target.value)}>{[4, 8, 12, 24].map((b) => <option key={b}>{b}</option>)}</select></td>
             <td className="num">{cur || '—'} {lineAmount(num(l)).toFixed(2)}</td></tr>)}
-            <tr><td colSpan={4}><b>Total</b> <small className="muted">Sum of the rows above</small></td><td className="num"><b>{cur || '—'} {total.toFixed(2)}</b></td></tr></tbody></table></div>}
+            <tr><td colSpan={4}><b>Total</b> <small className="muted">Sum of the rows above</small></td><td className="num"><b>{cur || '—'} {sumRows.toFixed(2)}</b></td></tr></tbody></table></div>}
+        {lines.length > 0 && <label style={{ display: 'block', marginTop: 14 }}>Invoice amount ({cur || 'currency'}), final<input type="number" min={0} step="0.01" className="ins-in" style={{ maxWidth: 220 }} value={final} onChange={(e) => setFinal(e.target.value)} placeholder={sumRows.toFixed(2)} /><small>Optional. When filled, this amount is used for MRR and converted to INR, instead of the sum of the rows. Leave empty to use the sum.</small></label>}
         {free.length > 0 && lines.length > 0 && <button type="button" className="ix-pill" style={{ marginTop: 10 }} onClick={() => toggle(free[0])}>＋ Add another vertical</button>}
         {initial && !initial.vlines?.length && lines.length > 1 && <p className="muted" style={{ fontSize: 12 }}>This student came from the sheet with one price for all verticals. Enter the price for each vertical, then save.</p>}
         {err && <p className="ix-err">{err}</p>}

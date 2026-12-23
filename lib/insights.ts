@@ -28,10 +28,10 @@ export function istMonth() { return istToday().slice(0, 7); }
 type Priced = Pick<Customer, 'subjects' | 'rate' | 'batch' | 'invoice_override'> & { vlines?: VLine[] | null };
 export const lineAmount = (l: VLine) => Math.round(l.subjects * l.rate * l.batch * 100) / 100;
 export const invoiceOf = (c: Priced) =>
-  c.vlines?.length ? Math.round(c.vlines.reduce((s, l) => s + lineAmount(l), 0) * 100) / 100 : c.invoice_override ?? Math.round(c.subjects * c.rate * c.batch * 100) / 100;
+  c.invoice_override != null ? c.invoice_override : c.vlines?.length ? Math.round(c.vlines.reduce((s, l) => s + lineAmount(l), 0) * 100) / 100 : Math.round(c.subjects * c.rate * c.batch * 100) / 100;
 /** Each vertical's share of one student's invoice (same currency as the invoice). Without per-vertical prices the invoice is shared equally. */
 export function verticalShares(c: Priced & { verticals: Record<string, string> }): Record<string, number> {
-  if (c.vlines?.length) { const o: Record<string, number> = {}; for (const l of c.vlines) o[l.vertical] = (o[l.vertical] ?? 0) + lineAmount(l); return o; }
+  if (c.vlines?.length) { const o: Record<string, number> = {}; for (const l of c.vlines) o[l.vertical] = (o[l.vertical] ?? 0) + lineAmount(l); const sm = Object.values(o).reduce((a, b) => a + b, 0), fin = invoiceOf(c); if (c.invoice_override != null && sm > 0) for (const k of Object.keys(o)) o[k] = (o[k] / sm) * fin; return o; }
   const vs = VERTICALS.filter((v) => c.verticals?.[v] === 'Active'); const t = invoiceOf(c);
   return Object.fromEntries(vs.map((v) => [v, t / vs.length]));
 }
@@ -110,7 +110,7 @@ export function cleanCustomer(b: Record<string, unknown>) {
     for (const l of vlines) verticals[l.vertical] = 'Active';
   }
   const ov = b.invoice_override === null || b.invoice_override === undefined || b.invoice_override === '' ? null : Number(b.invoice_override);
-  if (vlines) return { cas_id: cas, name, start_date, inactive_date, subjects: vlines.reduce((a, l) => a + l.subjects, 0), rate: vlines[0].rate, batch: vlines[0].batch, country, currency, invoice_override: null, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
+  if (vlines) return { cas_id: cas, name, start_date, inactive_date, subjects: vlines.reduce((a, l) => a + l.subjects, 0), rate: vlines[0].rate, batch: vlines[0].batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
   return { cas_id: cas, name, start_date, inactive_date, subjects, rate, batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
 }
 

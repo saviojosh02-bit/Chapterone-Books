@@ -22,7 +22,7 @@ export type Cust = {
 export type VLine = { vertical: string; subjects: number; rate: number; batch: number };
 export const lineAmount = (l: { subjects: number; rate: number; batch: number }) => Math.round(l.subjects * l.rate * l.batch * 100) / 100;
 export const invoiceOf = (c: { subjects: number; rate: number; batch: number; invoice_override: number | null; vlines?: VLine[] | null }) =>
-  c.vlines?.length ? Math.round(c.vlines.reduce((s, l) => s + lineAmount(l), 0) * 100) / 100 : c.invoice_override ?? Math.round(c.subjects * c.rate * c.batch * 100) / 100;
+  c.invoice_override != null ? c.invoice_override : c.vlines?.length ? Math.round(c.vlines.reduce((s, l) => s + lineAmount(l), 0) * 100) / 100 : Math.round(c.subjects * c.rate * c.batch * 100) / 100;
 export const hoursOf = (c: { subjects: number; batch: number; vlines?: VLine[] | null }) => (c.vlines?.length ? c.vlines.reduce((s, l) => s + l.subjects * l.batch, 0) : c.subjects * c.batch);
 export const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 export const dmy = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—');
