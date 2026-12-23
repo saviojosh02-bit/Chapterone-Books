@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, inrFmt, dmy, VCOLOR, VERTICALS, invoiceOf, hoursOf, type Cust } from './api';
 
-export default function CustomersTable({ rows, rates, admin, initial }: { rows: Cust[]; rates: Record<string, number>; admin: boolean; initial?: { status?: string; vertical?: string } }) {
+const subjKey = (x: Cust) => { const n = x.vlines?.length ? x.vlines.reduce((t, l) => t + l.subjects, 0) : x.subjects; return n >= 4 ? '4+' : String(Math.max(1, n)); };
+export default function CustomersTable({ rows, rates, admin, initial }: { rows: Cust[]; rates: Record<string, number>; admin: boolean; initial?: { status?: string; vertical?: string; country?: string; subjects?: string } }) {
   const r = useRouter();
-  const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
+  const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(initial?.country ?? ''); const [subj, setSubj] = useState(['1', '2', '3', '4+'].includes(initial?.subjects ?? '') ? (initial!.subjects as string) : ''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
   const [page, setPage] = useState(0);  const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
-  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country) && (!vert || (x.status === 'Inactive' ? !!x.verticals?.[vert] : x.verticals?.[vert] === 'Active'))), [rows, q, country, vert]);
+  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || (country === 'none' ? !x.country : x.country === country)) && (!subj || subjKey(x) === subj) && (!vert || (x.status === 'Inactive' ? !!x.verticals?.[vert] : x.verticals?.[vert] === 'Active'))), [rows, q, country, vert, subj]);
   const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
   const count = (s: string) => base.filter((x) => s === 'All' || x.status === s).length;
   const tabbed = base.filter((x) => tab === 'All' || x.status === tab);
@@ -31,8 +32,9 @@ export default function CustomersTable({ rows, rates, admin, initial }: { rows: 
       <div className="ix-tabs">{['All', 'Active', 'New Admission', 'Inactive'].map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel([]); setPage(0); }}>{t}<em>{count(t)}</em></button>)}</div>
       <div className="ins-bar">
         <input className="ins-in" placeholder="Search name or CAS ID" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-        <select className="ins-in" value={country} onChange={(e) => { setCountry(e.target.value); setPage(0); }}><option value="">Any country</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
+        <select className="ins-in" value={country} onChange={(e) => { setCountry(e.target.value); setPage(0); }}><option value="">Any country</option><option value="none">No country</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
         <select className="ins-in" value={vert} onChange={(e) => { setVert(e.target.value); setPage(0); }}><option value="">Any vertical</option>{VERTICALS.map((v) => <option key={v}>{v}</option>)}</select>
+        <select className="ins-in" value={subj} onChange={(e) => { setSubj(e.target.value); setPage(0); }}><option value="">Any subjects</option><option value="1">1 subject</option><option value="2">2 subjects</option><option value="3">3 subjects</option><option value="4+">4+ subjects</option></select>
         {admin && <Link className="btn" style={{ marginLeft: 'auto' }} href="/insights/revenue/customers/new">＋ Add customer</Link>}
       </div>
       {admin && sel.length > 0 && <div className="ix-bulk"><b>{sel.length} selected</b>

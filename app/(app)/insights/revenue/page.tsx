@@ -51,7 +51,8 @@ export default async function SummaryPage() {
   for (const c of ina) { const x = g(c.country || 'No country'); x.i++; x.l += mrr(c); }
   const cRows = Object.entries(byC).sort((a, b) => b[1].m - a[1].m);
   const T = cRows.reduce((s, [, v]) => ({ a: s.a + v.a, m: s.m + v.m, i: s.i + v.i, l: s.l + v.l }), { a: 0, m: 0, i: 0, l: 0 });
-  const crow = (k: string, v: typeof T, tot?: boolean) => <tr key={k} className={tot ? 'rv-tot' : ''}><td>{k}</td><td className="num">{v.a}</td><td className="num">{rs(v.m)}</td><td className="num">{rs(v.a ? v.m / v.a : 0)}</td><td className="num">{v.i}</td><td className="num">{rs(v.l)}</td><td className="num">{v.a + v.i ? ((v.a / (v.a + v.i)) * 100).toFixed(1) : '0.0'}%</td></tr>;
+  const cq = (k: string, tot?: boolean) => (tot ? '' : `&country=${k === 'No country' ? 'none' : encodeURIComponent(k)}`);
+  const crow = (k: string, v: typeof T, tot?: boolean) => <tr key={k} className={tot ? 'rv-tot' : ''}><td><Link href={tot ? A : `${A}?status=Active${cq(k)}`} style={{ color: 'inherit' }}>{k}</Link></td><td className="num"><Link href={`${A}?status=Active${cq(k, tot)}`} style={{ color: 'inherit' }}>{v.a}</Link></td><td className="num">{rs(v.m)}</td><td className="num">{rs(v.a ? v.m / v.a : 0)}</td><td className="num"><Link href={`${A}?status=Inactive${cq(k, tot)}`} style={{ color: 'inherit' }}>{v.i}</Link></td><td className="num">{rs(v.l)}</td><td className="num">{v.a + v.i ? ((v.a / (v.a + v.i)) * 100).toFixed(1) : '0.0'}%</td></tr>;
 
   const byS: Record<string, { n: number; inr: number }> = {};
   for (const c of act) { const s = subj(c), k = s >= 4 ? '4+' : String(Math.max(1, s)); (byS[k] ??= { n: 0, inr: 0 }); byS[k].n++; byS[k].inr += mrr(c); }
@@ -66,21 +67,21 @@ export default async function SummaryPage() {
         <div className="rv-kgrid">
           <div className="rv-kgl">Active students</div>
           <Kc t="Active customers" v={String(act.length)} pill={<Pill cur={act.length} prev={lastN} />} foot={foot('Status Active')} href={`${A}?status=Active`} />
-          <Kc t="Active subjects" v={String(as)} foot="Across active customers" />
-          <Kc t="Current MRR (INR)" v={rs(am)} pill={<Pill cur={am} prev={lastV} />} foot={foot('Active customers only')} />
+          <Kc t="Active subjects" v={String(as)} foot="Across active customers" href={`${A}?status=Active`} />
+          <Kc t="Current MRR (INR)" v={rs(am)} pill={<Pill cur={am} prev={lastV} />} foot={foot('Active customers only')} href={`${A}?status=Active`} />
           <div className="rv-kgl">New admissions · {mn}</div>
           <Kc t="New admissions" v={String(nw.length)} foot={mn} href={`${A}?status=New%20Admission`} />
-          <Kc t="New admissions active subjects" v={String(ns)} foot={mn} />
-          <Kc t="New admission current MRR (INR)" v={rs(nm)} foot={mn} />
+          <Kc t="New admissions active subjects" v={String(ns)} foot={mn} href={`${A}?status=New%20Admission`} />
+          <Kc t="New admission current MRR (INR)" v={rs(nm)} foot={mn} href={`${A}?status=New%20Admission`} />
           <div className="rv-kgl">Overall</div>
-          <Kc t="Total MRR (INR)" v={rs(tot)} pill={<Pill cur={tot} prev={lastV} />} hi foot={foot('Current MRR + new admission MRR')} />
-          <Kc t="Average MRR / active customer" v={rs(avg)} pill={<Pill cur={avg} prev={lastN ? lastV / lastN : 0} />} foot={foot('Current MRR ÷ active customers')} />
+          <Kc t="Total MRR (INR)" v={rs(tot)} pill={<Pill cur={tot} prev={lastV} />} hi foot={foot('Current MRR + new admission MRR')} href={A} />
+          <Kc t="Average MRR / active customer" v={rs(avg)} pill={<Pill cur={avg} prev={lastN ? lastV / lastN : 0} />} foot={foot('Current MRR ÷ active customers')} href={`${A}?status=Active`} />
           <Kc t="Inactive customers" v={String(ina.length)} foot={`${rs(lost)}/mo lost`} href={`${A}?status=Inactive`} />
         </div>
         <div className="uk-card rv-side"><div className="ix-head"><h2>Revenue by vertical</h2><span className="muted">Active, rough MRR</span></div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18, alignItems: 'center', marginTop: 16 }}>
             <Donut parts={VERTICALS.map((v) => ({ v: byV[v].inr, color: VCOLOR[v] }))} center={String(act.length)} />
-            <div style={{ width: '100%' }}>{VERTICALS.map((v) => <div key={v} className="ix-row" style={{ border: 0, padding: '6px 0' }}><span><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</span><b>{L(byV[v].inr)}</b></div>)}</div></div></div>
+            <div style={{ width: '100%' }}>{VERTICALS.map((v) => <Link key={v} href={`${A}?status=Active&vertical=${v}`} className="ix-row" style={{ border: 0, padding: '6px 0', color: 'inherit', textDecoration: 'none' }}><span><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</span><b>{L(byV[v].inr)}</b></Link>)}</div></div></div>
       </div>
       <MonthRevenue rows={rows} openYm={ym} />
       <div className="uk-card"><h2>Country-wise active customers and MRR</h2>
@@ -88,19 +89,19 @@ export default async function SummaryPage() {
           <tbody>{cRows.map(([k, v]) => crow(k, v))}{crow('Total', T, true)}</tbody></table></div></div>
       <div className="rv-two">
         <div className="uk-card"><h2>Revenue by number of subjects</h2>
-          <Cols fmt={L} color="#2A5BD6" items={['1', '2', '3', '4+'].map((k) => ({ label: k === '1' ? '1 subject' : `${k} subjects`, value: byS[k]?.inr ?? 0, sub: `${byS[k]?.n ?? 0} students` }))} /></div>
+          <Cols fmt={L} color="#2A5BD6" items={['1', '2', '3', '4+'].map((k) => ({ label: k === '1' ? '1 subject' : `${k} subjects`, value: byS[k]?.inr ?? 0, sub: `${byS[k]?.n ?? 0} students`, href: `${A}?status=Active&subjects=${encodeURIComponent(k)}` }))} /></div>
         <div className="uk-card"><h2>Vertical activity and rough MRR</h2>
           <div className="table-wrap"><table className="ix-t" style={{ width: '100%', marginTop: 10 }}><thead><tr><th>Vertical</th><th className="num">Active students</th><th className="num">Rough MRR (INR)</th><th className="num">Share</th></tr></thead>
-            <tbody>{VERTICALS.map((v) => <tr key={v}><td><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</td><td className="num">{byV[v].n}</td><td className="num">{rs(byV[v].inr)}</td><td className="num">{((byV[v].inr / vt) * 100).toFixed(1)}%</td></tr>)}
+            <tbody>{VERTICALS.map((v) => <tr key={v}><td><Link href={`${A}?status=Active&vertical=${v}`} style={{ color: 'inherit' }}><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</Link></td><td className="num"><Link href={`${A}?status=Active&vertical=${v}`} style={{ color: 'inherit' }}>{byV[v].n}</Link></td><td className="num">{rs(byV[v].inr)}</td><td className="num">{((byV[v].inr / vt) * 100).toFixed(1)}%</td></tr>)}
               <tr className="rv-tot"><td>Total</td><td className="num">{VERTICALS.reduce((s, v) => s + byV[v].n, 0)}</td><td className="num">{rs(vt)}</td><td className="num">100%</td></tr></tbody></table></div></div>
       </div>
       <div className="rv-two">
         <div className="uk-card"><h2>Overall status</h2>
           <div className="table-wrap"><table className="ix-t" style={{ width: '100%', marginTop: 10 }}><thead><tr><th>Status</th><th className="num">Customers</th><th className="num">Subjects</th><th className="num">MRR (INR)</th></tr></thead>
-            <tbody><tr><td>Active</td><td className="num">{act.length}</td><td className="num">{as}</td><td className="num">{rs(am)}</td></tr>
-              <tr><td>New admission ({mn})</td><td className="num">{nw.length}</td><td className="num">{ns}</td><td className="num">{rs(nm)}</td></tr>
-              <tr><td>Inactive</td><td className="num">{ina.length}</td><td className="num">—</td><td className="num">—</td></tr>
-              <tr className="rv-tot"><td>All customers</td><td className="num">{all.length}</td><td className="num">{as + ns}</td><td className="num">{rs(tot)}</td></tr></tbody></table></div></div>
+            <tbody><tr><td><Link href={`${A}?status=Active`} style={{ color: 'inherit' }}>Active</Link></td><td className="num">{act.length}</td><td className="num">{as}</td><td className="num">{rs(am)}</td></tr>
+              <tr><td><Link href={`${A}?status=New%20Admission`} style={{ color: 'inherit' }}>New admission ({mn})</Link></td><td className="num">{nw.length}</td><td className="num">{ns}</td><td className="num">{rs(nm)}</td></tr>
+              <tr><td><Link href={`${A}?status=Inactive`} style={{ color: 'inherit' }}>Inactive</Link></td><td className="num">{ina.length}</td><td className="num">—</td><td className="num">—</td></tr>
+              <tr className="rv-tot"><td><Link href={A} style={{ color: 'inherit' }}>All customers</Link></td><td className="num">{all.length}</td><td className="num">{as + ns}</td><td className="num">{rs(tot)}</td></tr></tbody></table></div></div>
         <div className="uk-card"><div className="ix-head"><h2>Exchange rates</h2>{rates.day && <span className="uk-tag" style={{ background: '#DFF6EB', color: '#12875A' }}>Updated {upd} IST</span>}</div>
           <div className="uk-rates" style={{ marginTop: 12, gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>{RT.map((k, i) => <div key={k} className="uk-rate" style={{ background: RB[i] }}><small>{k}</small><b>{rates.map[k] ? rates.map[k].toFixed(2) : '—'}</b></div>)}</div></div>
       </div>
