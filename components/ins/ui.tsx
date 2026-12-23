@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 const P: Record<string, ReactNode> = {
@@ -16,7 +17,9 @@ export function Ico({ n, size = 22 }: { n: string; size?: number }) {
 }
 
 /** A white stat card: coloured icon chip, small label, big value, optional foot line. */
-export function Stat({ icon, color = 'b', label, value, foot }: { icon: string; color?: string; label: string; value: string; foot?: string }) {
+export function Stat({ icon, color = 'b', label, value, foot, href }: { icon: string; color?: string; label: string; value: string; foot?: string; href?: string }) {
+  const inner = <><span className={`uk-chip uk-${color}`}><Ico n={icon} /></span><div><small>{label}</small><b>{value}</b>{foot && <em>{foot}</em>}</div></>;
+  if (href) return <Link href={href} className="uk-stat uk-link">{inner}</Link>;
   return <div className="uk-stat"><span className={`uk-chip uk-${color}`}><Ico n={icon} /></span><div><small>{label}</small><b>{value}</b>{foot && <em>{foot}</em>}</div></div>;
 }
 

@@ -14,8 +14,8 @@ export default function InsightsShell({ title, sub, actions, children }: { activ
 }
 
 const ICON: Record<string, string> = { b: 'users', g: 'check', o: 'clock', p: 'trend', r: 'arrow' };
-export function Tiles({ items, cols }: { items: [string, string, string?, string?, string?][]; cols?: number }) {
-  return <div className="uk-stats" style={{ gridTemplateColumns: `repeat(${cols ?? Math.min(items.length, 4)},minmax(0,1fr))` }}>{items.map(([l, v, f, c, i]) => <Stat key={l} icon={i ?? ICON[c ?? 'b']} color={c ?? 'b'} label={l} value={v} foot={f} />)}</div>;
+export function Tiles({ items, cols }: { items: [string, string, string?, string?, string?, string?][]; cols?: number }) {
+  return <div className="uk-stats" style={{ gridTemplateColumns: `repeat(${cols ?? Math.min(items.length, 4)},minmax(0,1fr))` }}>{items.map(([l, v, f, c, i, h]) => <Stat key={l} icon={i ?? ICON[c ?? 'b']} color={c ?? 'b'} label={l} value={v} foot={f} href={h} />)}</div>;
 }
 
 export function Empty({ cols, note }: { cols: string[]; note: string }) {

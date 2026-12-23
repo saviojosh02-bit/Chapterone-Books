@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, inrFmt, dmy, VCOLOR, VERTICALS, invoiceOf, hoursOf, type Cust } from './api';
 
-export default function CustomersTable({ rows, rates, admin }: { rows: Cust[]; rates: Record<string, number>; admin: boolean }) {
+export default function CustomersTable({ rows, rates, admin, initial }: { rows: Cust[]; rates: Record<string, number>; admin: boolean; initial?: { status?: string; vertical?: string } }) {
   const r = useRouter();
-  const [tab, setTab] = useState('All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState('');
+  const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
   const [page, setPage] = useState(0); const [month, setMonth] = useState(''); const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
   const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
   const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country)

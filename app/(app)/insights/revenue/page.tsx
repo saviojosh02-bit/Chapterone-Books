@@ -46,10 +46,10 @@ export default async function SummaryPage() {
             <Link href="/insights/revenue/invoicing">Open invoicing tracker</Link>{u.role === 'admin' && <CloseMonth monthName={monthLabel(month)} />}
           </Banner>
           <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))', marginTop: 0 }}>
-            <Stat icon="users" color="b" label="Active students" value={String(act.length)} />
-            <Stat icon="dollar" color="g" label="Monthly revenue" value={L(tot)} />
-            <Stat icon="receipt" color="o" label="Invoices pending" value={String(pending)} />
-            <Stat icon="trend" color="p" label="Net joining" value={`${joined - left >= 0 ? '+' : ''}${joined - left}`} />
+            <Stat icon="users" color="b" label="Active students" value={String(act.length)} href="/insights/revenue/customers/all?status=Active" />
+            <Stat icon="dollar" color="g" label="Monthly revenue" value={L(tot)} href="/insights/revenue/invoicing" />
+            <Stat icon="receipt" color="o" label="Invoices pending" value={String(pending)} href="/insights/revenue/invoicing" />
+            <Stat icon="trend" color="p" label="Net joining" value={`${joined - left >= 0 ? '+' : ''}${joined - left}`} href="/insights/revenue/churn" />
           </div>
           <div className="uk-card"><div className="ix-head"><div><h2>Exchange rates</h2><p style={{ margin: 0 }}>Rate of 1 unit in INR</p></div>{rates.day && <span className="uk-tag" style={{ background: '#DFF6EB', color: '#12875A' }}>Rate of {rates.day} · fetched {upd}</span>}</div>
             <div className="uk-rates" style={{ marginTop: 12 }}>{RT.map(([k, bg]) => { const now = rates.map[k], p = pmap[k]; const d = now && p ? now - p : 0; return <div key={k} className="uk-rate" style={{ background: bg }}><small>{k}</small><b>{now ? now.toFixed(2) : '—'}</b>{p ? <em className={d >= 0 ? 'uk-up' : 'uk-dn'}>{d >= 0 ? '▲' : '▼'} {Math.abs(d).toFixed(2)}</em> : <em className="muted">first rate</em>}</div>; })}</div></div>

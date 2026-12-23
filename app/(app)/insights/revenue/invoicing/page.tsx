@@ -30,7 +30,7 @@ export default async function Invoicing() {
         {u.role === 'admin' && <CloseMonth label={`Close month and start ${monthLabel(nextMonth(month)).split(' ')[0]}`} monthName={mn} />}
       </Banner>
       <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 0 }}>
-        <Stat icon="users" color="b" label="Active customers" value={String(act.length)} />
+        <Stat icon="users" color="b" label="Active customers" value={String(act.length)} href="/insights/revenue/customers/all?status=Active" />
         <Stat icon="check" color="g" label="Invoices raised" value={String(sent.length)} foot={`${Math.round(pct)}% of customers`} />
         <Stat icon="clock" color="o" label="Invoices pending" value={String(pend.length)} />
         <Stat icon="dollar" color="b" label="Total MRR" value={rs(sum(act))} />
