@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import InsightsShell from '@/components/InsightsShell';
@@ -23,7 +24,7 @@ function Dp({ cur, prev, inv }: { cur: number; prev: number; inv?: boolean }) {
   const p = ((cur - prev) / Math.abs(prev)) * 100, good = inv ? p <= 0 : p >= 0;
   return <><span className={`cj-dl ${good ? 'cj-up' : 'cj-dn'}`}>{p >= 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span> <small>vs prior period</small></>;
 }
-const Kc = ({ l, v, children }: { l: string; v: string | number; children?: React.ReactNode }) => <div className="cj-kc"><small>{l}</small><b>{v}</b><div>{children ?? <>&nbsp;</>}</div></div>;
+const Kc = ({ l, v, href, children }: { l: string; v: string | number; href?: string; children?: React.ReactNode }) => <div className="cj-kc"><small>{l}</small><b>{href ? <Link href={href} className="cj-lk">{v}</Link> : v}</b><div>{children ?? <>&nbsp;</>}</div></div>;
 function Seg({ a, b }: { a: number; b: number }) { const t = a + b; return <div className="cj-sg"><i style={{ flex: t ? a : 1, background: t ? '#2A5BD6' : '#E4E9F4' }} />{t > 0 && b > 0 && <i style={{ flex: b, background: '#F59E0B' }} />}</div>; }
 function Ticks({ items }: { items: { x: string; n: number }[] }) {
   const T = 48, t = items.reduce((s, i) => s + i.n, 0); let cum = 0, idx = 0; const cols: string[] = [];
@@ -51,6 +52,17 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
   ]);
   const openKey = open.slice(0, 7), map = rates.map;
   const ms = (m ? [Number(m)] : pool).map(fm), pm = ms.map((_, i) => shift(ms[0], i - ms.length)), cms = pool.map(fm);
+
+  // Every figure opens the Customers module with exactly those students: joined by start date, left by inactive date.
+  const lastDay = (mk: string) => `${mk}-${String(new Date(Date.UTC(+mk.slice(0, 4), +mk.slice(5), 0)).getUTCDate()).padStart(2, '0')}`;
+  const link = (kind: 'join' | 'left', from: string, to: string, n: number, extra: { country?: string; vertical?: string } = {}) => {
+    const p = new URLSearchParams({ status: 'All', [kind === 'join' ? 'joinFrom' : 'leftFrom']: from, [kind === 'join' ? 'joinTo' : 'leftTo']: to, n: String(n) });
+    const vv = extra.vertical ?? v; if (vv) p.set('vertical', vv);
+    if (extra.country) p.set('country', extra.country === 'Not set' ? 'none' : extra.country);
+    return `/insights/revenue/customers/all?${p}`;
+  };
+  const pFrom = `${ms[0]}-01`, pTo = lastDay(ms[ms.length - 1]);
+  const Lk = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="cj-lk">{children}</Link>;
 
   const cache = new Map<string, MonthFig>();
   const fig = (mk: string): MonthFig => {
@@ -93,12 +105,12 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
   const insight = !A.cn ? <>No MRR was lost to churn in this period. Current MRR is <b>{L(curMrr)}</b>.</> : <>Current MRR is <b>{L(curMrr)}</b>. If the <b>{L(A.cm)}</b> lost to churn in this period had stayed, MRR would be <b>{L(curMrr + A.cm)}</b>.</>;
   const vNote = v && ms.some((k) => hist.has(k));
 
-  const Tbl = ({ data, first, tj, dots }: { data: { x: string; j: number; ji: number; c: number; ci: number }[]; first: string; tj: number; dots?: boolean }) => (
+  const Tbl = ({ data, first, tj, dots }: { data: { x: string; j: number; ji: number; c: number; ci: number }[]; first: string; tj: number; dots?: boolean }) => { const ex = (x: string) => (dots ? { vertical: x } : { country: x }); return (
     <table className="ix-t"><thead><tr><th>{first}</th><th className="num">Joining</th><th className="num">Joining revenue</th><th className="num">Joining share</th><th className="num">Churn</th><th className="num">Churn revenue</th><th className="num">Net students</th><th className="num">Net MRR</th></tr></thead>
-      <tbody>{data.map((r) => <tr key={r.x}><td>{dots && <i className="ix-dot" style={{ background: VCOLOR[r.x] }} />}{r.x}</td><td className="num">{r.j}</td><td className="num">{num(r.ji)}</td><td className="num">{tj ? Math.round((r.j / tj) * 100) : 0}%</td><td className="num">{r.c}</td><td className="num">{num(r.ci)}</td><td className="num">{sg(r.j - r.c)}</td><td className="num">{num(r.ji - r.ci)}</td></tr>)}
+      <tbody>{data.map((r) => <tr key={r.x}><td>{dots && <i className="ix-dot" style={{ background: VCOLOR[r.x] }} />}{r.x}</td><td className="num">{r.j ? <Lk href={link('join', pFrom, pTo, r.j, ex(r.x))}>{r.j}</Lk> : r.j}</td><td className="num">{num(r.ji)}</td><td className="num">{tj ? Math.round((r.j / tj) * 100) : 0}%</td><td className="num">{r.c ? <Lk href={link('left', pFrom, pTo, r.c, ex(r.x))}>{r.c}</Lk> : r.c}</td><td className="num">{num(r.ci)}</td><td className="num">{sg(r.j - r.c)}</td><td className="num">{num(r.ji - r.ci)}</td></tr>)}
         {!data.length && <tr><td colSpan={8} className="muted" style={{ padding: 16 }}>Nobody joined or left in this period.</td></tr>}
         <tr className="cj-tot"><td>Total</td><td className="num">{A.jn}</td><td className="num">{num(A.jm)}</td><td className="num">{A.jn ? '100%' : '0%'}</td><td className="num">{A.cn}</td><td className="num">{num(A.cm)}</td><td className="num">{sg(A.jn - A.cn)}</td><td className="num">{num(A.jm - A.cm)}</td></tr></tbody></table>
-  );
+  ); };
   const fys: [number, string][] = [2022, 2023, 2024, 2025, 2026, 2027].map((y) => [y, `FY ${y}-${String(y + 1).slice(2)}`]);
   const qs: [string, string][] = [['', 'All quarters'], ['1', 'Q1 · Apr–Jun'], ['2', 'Q2 · Jul–Sep'], ['3', 'Q3 · Oct–Dec'], ['4', 'Q4 · Jan–Mar']];
   const mlist: [string, string][] = [['', 'All months'], ...pool.map((x) => [String(x), MN[x - 1]] as [string, string])];
@@ -108,8 +120,8 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
     <InsightsShell title="Joining and churn" sub="Who joined, who left, and how MRR moved." actions={<ChurnFilters fy={fy} q={q} m={m} v={v} fys={fys} qs={qs} ms={mlist} vs={vlist} />}>
       <div className="cj-pn">
         <div className="cj-pl">
-          <div className="cj-ks"><Kc l="Joining count" v={A.jn}><Dp cur={A.jn} prev={P.jn} /></Kc><Kc l="Churn count" v={A.cn}><Dp cur={A.cn} prev={P.cn} inv /></Kc><Kc l="Net student movement" v={sg(net)}><Dp cur={net} prev={P.jn - P.cn} /></Kc></div>
-          <div className="cj-ks"><Kc l="Joining revenue" v={rs(A.jm)}><Dp cur={A.jm} prev={P.jm} /></Kc><Kc l="Churn revenue" v={rs(A.cm)}><Dp cur={A.cm} prev={P.cm} inv /></Kc><Kc l="Average revenue per joining" v={A.jn ? rs(A.jm / A.jn) : '—'}><Dp cur={A.jn ? A.jm / A.jn : 0} prev={P.jn ? P.jm / P.jn : 0} /></Kc></div>
+          <div className="cj-ks"><Kc l="Joining count" v={A.jn} href={link('join', pFrom, pTo, A.jn)}><Dp cur={A.jn} prev={P.jn} /></Kc><Kc l="Churn count" v={A.cn} href={link('left', pFrom, pTo, A.cn)}><Dp cur={A.cn} prev={P.cn} inv /></Kc><Kc l="Net student movement" v={sg(net)}><Dp cur={net} prev={P.jn - P.cn} /></Kc></div>
+          <div className="cj-ks"><Kc l="Joining revenue" v={rs(A.jm)} href={link('join', pFrom, pTo, A.jn)}><Dp cur={A.jm} prev={P.jm} /></Kc><Kc l="Churn revenue" v={rs(A.cm)} href={link('left', pFrom, pTo, A.cn)}><Dp cur={A.cm} prev={P.cm} inv /></Kc><Kc l="Average revenue per joining" v={A.jn ? rs(A.jm / A.jn) : '—'}><Dp cur={A.jn ? A.jm / A.jn : 0} prev={P.jn ? P.jm / P.jn : 0} /></Kc></div>
           <div className="cj-hh"><div><b className="cj-big">{sgr(A.jm - A.cm)}</b><small>Net MRR movement</small></div><div><Dp cur={A.jm - A.cm} prev={P.jm - P.cm} /></div></div>
           <ChurnChart rows={chartRows} sel={si} />
           <div className="cj-lg" style={{ margin: '6px 0 0 46px' }}><span><i className="ix-dot" style={{ background: '#2A5BD6' }} />Joining revenue</span><span><i className="ix-dot" style={{ background: '#F59E0B' }} />Churn revenue</span></div>
@@ -124,8 +136,8 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
         <div className="cj-pr">
           <div className="cj-rg"><div className="cj-ringw"><svg viewBox="0 0 220 220">{ticks}</svg><div className="cj-rc"><small>Joining revenue</small><b>{rs(A.jm)}</b><em>Churn {rs(A.cm)}</em></div></div>
             <div className="cj-lg cj-c"><span><i className="ix-dot" style={{ background: '#2A5BD6' }} />Joining</span><span><i className="ix-dot" style={{ background: '#F59E0B' }} />Churn</span></div></div>
-          <div className="cj-rs"><small>Joining by vertical</small><b className="cj-mid">{A.jn}</b><Ticks items={vRows.map((r) => ({ x: r.x, n: r.j }))} /><div className="cj-lg">{VERTICALS.map((x) => <span key={x}><i className="ix-dot" style={{ background: VCOLOR[x] }} />{x}</span>)}</div></div>
-          <div className="cj-rs"><small>Churn by vertical</small><b className="cj-mid">{A.cn}</b><Ticks items={vRows.map((r) => ({ x: r.x, n: r.c }))} /><div className="cj-lg">{VERTICALS.map((x) => <span key={x}><i className="ix-dot" style={{ background: VCOLOR[x] }} />{x}</span>)}</div></div>
+          <div className="cj-rs"><small>Joining by vertical</small><b className="cj-mid"><Lk href={link('join', pFrom, pTo, A.jn)}>{A.jn}</Lk></b><Ticks items={vRows.map((r) => ({ x: r.x, n: r.j }))} /><div className="cj-lg">{VERTICALS.map((x) => <span key={x}><i className="ix-dot" style={{ background: VCOLOR[x] }} />{x}</span>)}</div></div>
+          <div className="cj-rs"><small>Churn by vertical</small><b className="cj-mid"><Lk href={link('left', pFrom, pTo, A.cn)}>{A.cn}</Lk></b><Ticks items={vRows.map((r) => ({ x: r.x, n: r.c }))} /><div className="cj-lg">{VERTICALS.map((x) => <span key={x}><i className="ix-dot" style={{ background: VCOLOR[x] }} />{x}</span>)}</div></div>
           <div className="cj-rs">
             <div className="cj-dr"><span>Period</span><b>{period}</b></div>
             <div className="cj-dr"><span>Most joinings</span><b>{best((r) => r.j)}</b></div>
@@ -137,7 +149,7 @@ export default async function ChurnPage({ searchParams }: { searchParams: Promis
       <div className="uk-card" id="cj-months"><h2>Month-wise trend</h2>
         <table className="ix-t cj-mt"><thead><tr><th>Month</th><th className="num">Joining</th><th className="num">Joining revenue</th><th className="num">Churn</th><th className="num">Churn revenue</th><th className="num">Net students</th><th className="num">Net MRR</th>
           <th className="num" title="Students on the register at the end of the month: Aug–Nov from each month's register, December live, April–July worked back from August">Active students at month end ⓘ</th>{showChk && <th className="num">Joining vs Register</th>}</tr></thead>
-          <tbody>{rows.map(({ mk, f }) => <tr key={mk}><td>{mlabel(mk)}</td><td className="num">{f.joined}</td><td className="num">{num(f.joined_inr)}</td><td className="num">{f.churned}</td><td className="num">{num(f.churned_inr)}</td><td className="num">{sg(f.joined - f.churned)}</td><td className="num">{num(f.joined_inr - f.churned_inr)}</td><td className="num"><b>{act(mk) ?? '—'}</b></td>{showChk && <td className="num">{chk(mk, f.joined)}</td>}</tr>)}
+          <tbody>{rows.map(({ mk, f }) => <tr key={mk}><td>{mlabel(mk)}</td><td className="num">{f.joined ? <Lk href={link('join', `${mk}-01`, lastDay(mk), f.joined)}>{f.joined}</Lk> : f.joined}</td><td className="num">{num(f.joined_inr)}</td><td className="num">{f.churned ? <Lk href={link('left', `${mk}-01`, lastDay(mk), f.churned)}>{f.churned}</Lk> : f.churned}</td><td className="num">{num(f.churned_inr)}</td><td className="num">{sg(f.joined - f.churned)}</td><td className="num">{num(f.joined_inr - f.churned_inr)}</td><td className="num"><b>{act(mk) ?? '—'}</b></td>{showChk && <td className="num">{chk(mk, f.joined)}</td>}</tr>)}
             <tr className="cj-tot"><td>Total</td><td className="num">{A.jn}</td><td className="num">{num(A.jm)}</td><td className="num">{A.cn}</td><td className="num">{num(A.cm)}</td><td className="num">{sg(net)}</td><td className="num">{num(A.jm - A.cm)}</td><td className="num">{lastAct ?? '—'}</td>{showChk && <td />}</tr></tbody></table>
         {vNote && <p className="cj-note">With a vertical selected, country figures for months before December are not available.</p>}
       </div>
