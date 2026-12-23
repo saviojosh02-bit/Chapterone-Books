@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { call } from './api';
 
+export const REASONS = ['Student on holiday', 'Class paused', 'No class', 'Class stopped', 'Inactive', 'Advance payment', 'Irregular class'];
 export type TRow = { id: number; cas_id: string; name: string; country: string | null; status: string; cur: string; price: number; rate: number; inr: number; sent: boolean; skipped: boolean; again: boolean; actual: number | null; note: string };
 const rs = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 const raised = (x: TRow) => (x.status === 'New Admission' ? !x.skipped : x.sent);
@@ -39,7 +40,7 @@ export default function Tracker({ rows, admin }: { rows: TRow[]; admin: boolean 
           <td>{x.cas_id}</td><td>{x.name}</td><td>{x.country ?? '—'}</td><td>{x.cur}</td><td className="num">{x.price.toLocaleString('en-IN')}</td><td className="num">{x.rate.toFixed(2)}</td><td className="num">{rs(x.inr)}</td>
           <td className="num"><input key={`${x.id}-${x.actual}`} className="ins-in" type="number" min="0" step="0.01" style={{ width: 96, textAlign: 'right' }} disabled={!admin} defaultValue={x.actual ?? x.price} onBlur={(e) => setAmt(x, e.target.value)} /></td>
           <td className="num">{rs(raised(x) ? billed(x) : 0)}</td><td className="num" style={{ color: sh ? '#C0392B' : undefined }}>{sh ? rs(sh) : '—'}</td>
-          <td><input className="ins-in" style={reasonMissing(x) && !x.note ? { borderColor: '#E55353' } : undefined} disabled={!admin} defaultValue={x.note} placeholder="Reason" onBlur={(e) => { if (e.target.value !== x.note) patch(x.id, { note: e.target.value }, { note: e.target.value }); }} /></td></tr>; })}
+          <td><select className="ins-in" style={reasonMissing(x) && !x.note ? { borderColor: '#E55353' } : undefined} disabled={!admin} value={x.note} onChange={(e) => patch(x.id, { note: e.target.value }, { note: e.target.value })}><option value="">Select reason</option>{REASONS.map((r) => <option key={r} value={r}>{r}</option>)}{x.note && !REASONS.includes(x.note) && <option value={x.note}>{x.note}</option>}</select></td></tr>; })}
           {!shown.length && <tr><td colSpan={13} className="muted" style={{ padding: 20 }}>Nothing here.</td></tr>}</tbody></table></div>
       <div className="ix-pager"><span className="muted">{shown.length ? `${pg * 25 + 1}–${Math.min(shown.length, pg * 25 + 25)} of ${shown.length}` : '0 results'}</span><button disabled={pg === 0} onClick={() => setPage(pg - 1)}>‹ Prev</button><b>{pg + 1} / {pages}</b><button disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>Next ›</button></div>
     </div>
