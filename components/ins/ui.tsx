@@ -30,7 +30,7 @@ export function Ring({ pct, label = 'raised' }: { pct: number; label?: string })
 
 export type BannerSplit = { label: string; sent: number; total: number };
 export function Banner({ title, sub, pct, split, children }: { title: string; sub: string; pct?: number; split?: BannerSplit[]; children?: ReactNode }) {
-  return <div className="uk-banner"><div style={{ flex: 1, minWidth: 0 }}><h2>{title}</h2><p>{sub}</p>
+  return <div className="uk-banner"><div style={{ flex: 1, minWidth: 0 }}><h2>{title}</h2>{sub && <p>{sub}</p>}
     {split && <div className="uk-bsplit">{split.map((t) => { const q = t.total ? Math.round((t.sent / t.total) * 100) : 0; return <div key={t.label} className="uk-bs"><div className="uk-bs-h"><span>{t.label}</span><b>{q}%</b></div><div className="uk-bs-bar"><i style={{ width: `${q}%` }} /></div><small>{t.sent.toLocaleString('en-IN')} of {t.total.toLocaleString('en-IN')} invoices raised</small></div>; })}</div>}
     <div className="uk-bacts">{children}</div></div>{pct !== undefined && <Ring pct={pct} />}</div>;
 }
