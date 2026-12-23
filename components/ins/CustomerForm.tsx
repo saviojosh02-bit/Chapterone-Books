@@ -55,7 +55,7 @@ export default function CustomerForm({ initial, rates, editId }: { initial?: Cus
         <h3 className="ix-sec">3 · Country and status</h3>
         <div className="ix-g2">
           <label>Country<select className="ins-in" value={f.country} onChange={(e) => setF((p) => ({ ...p, country: e.target.value, currency: e.target.value ? curOf(e.target.value) : p.currency }))}><option value="">Select country</option>{COUNTRIES.map((c) => <option key={c.name}>{c.name}</option>)}</select></label>
-          <label>Status<select className="ins-in" value={f.status} onChange={(e) => setStatus(e.target.value)}><option>New Admission</option><option>Active</option><option>Inactive</option></select></label>
+          <label>Status<select className="ins-in" value={f.status} onChange={(e) => setStatus(e.target.value)}><option>New Admission</option><option>Active</option><option>Inactive</option><option>Needs update</option></select></label>
         </div>
         <h3 className="ix-sec">4 · Verticals, subjects and pricing</h3>
         <div className="ix-chips">{VERTICALS.map((v) => { const on = lines.some((l) => l.vertical === v); return <button type="button" key={v} className={`ix-chip${on ? ' on' : ''}`} style={on ? { borderColor: VCOLOR[v], background: VCOLOR[v] + '1A' } : undefined} onClick={() => toggle(v)}><i style={{ background: VCOLOR[v] }} />{v}</button>; })}</div>

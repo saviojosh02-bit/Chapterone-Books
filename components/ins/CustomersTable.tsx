@@ -7,7 +7,7 @@ import { call, inrFmt, dmy, VCOLOR, VERTICALS, invoiceOf, hoursOf, type Cust } f
 const subjKey = (x: Cust) => { const n = x.vlines?.length ? x.vlines.reduce((t, l) => t + l.subjects, 0) : x.subjects; return n >= 4 ? '4+' : String(Math.max(1, n)); };
 export default function CustomersTable({ rows, rates, admin, initial }: { rows: Cust[]; rates: Record<string, number>; admin: boolean; initial?: { status?: string; vertical?: string; country?: string; subjects?: string } }) {
   const r = useRouter();
-  const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(initial?.country ?? ''); const [subj, setSubj] = useState(['1', '2', '3', '4+'].includes(initial?.subjects ?? '') ? (initial!.subjects as string) : ''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
+  const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive', 'Needs update'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(initial?.country ?? ''); const [subj, setSubj] = useState(['1', '2', '3', '4+'].includes(initial?.subjects ?? '') ? (initial!.subjects as string) : ''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
   const [page, setPage] = useState(0);  const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
   const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || (country === 'none' ? !x.country : x.country === country)) && (!subj || subjKey(x) === subj) && (!vert || (x.status === 'Inactive' ? !!x.verticals?.[vert] : x.verticals?.[vert] === 'Active'))), [rows, q, country, vert, subj]);
   const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
@@ -29,7 +29,7 @@ export default function CustomersTable({ rows, rates, admin, initial }: { rows: 
   }
   return (
     <div className="card section">
-      <div className="ix-tabs">{['All', 'Active', 'New Admission', 'Inactive'].map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel([]); setPage(0); }}>{t}<em>{count(t)}</em></button>)}</div>
+      <div className="ix-tabs">{['All', 'Active', 'New Admission', 'Inactive', 'Needs update'].map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel([]); setPage(0); }}>{t}<em>{count(t)}</em></button>)}</div>
       <div className="ins-bar">
         <input className="ins-in" placeholder="Search name or CAS ID" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <select className="ins-in" value={country} onChange={(e) => { setCountry(e.target.value); setPage(0); }}><option value="">Any country</option><option value="none">No country</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>

@@ -523,7 +523,7 @@ CREATE TABLE IF NOT EXISTS ins_customers (
   currency text NOT NULL DEFAULT 'INR',
   invoice_override numeric(14,2),
   verticals jsonb NOT NULL DEFAULT '{}'::jsonb,
-  status text NOT NULL DEFAULT 'New Admission' CHECK (status IN ('Active','Inactive','New Admission')),
+  status text NOT NULL DEFAULT 'New Admission' CHECK (status IN ('Active','Inactive','New Admission','Needs update')),
   notes text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

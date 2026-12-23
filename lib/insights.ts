@@ -10,7 +10,7 @@ export const COUNTRIES: { name: string; cur: string }[] = [
 ];
 export const CURRENCIES = ['INR', 'AUD', 'GBP', 'NZD', 'EUR', 'USD', 'CAD', 'AED', 'SAR', 'SEK', 'PGK'];
 export const BATCHES = [4, 8, 12, 24];
-export const STATUSES = ['Active', 'New Admission', 'Inactive'] as const;
+export const STATUSES = ['Active', 'New Admission', 'Inactive', 'Needs update'] as const;
 
 export type Customer = {
   id: number; cas_id: string; name: string; start_date: string | null; inactive_date: string | null;
@@ -92,7 +92,7 @@ export function cleanCustomer(b: Record<string, unknown>) {
   if (country && !COUNTRIES.some((c) => c.name === country)) throw new Error(`Unknown country for ${cas}`);
   const currency = String(b.currency || COUNTRIES.find((c) => c.name === country)?.cur || 'INR');
   if (!CURRENCIES.includes(currency)) throw new Error(`Unknown currency for ${cas}`);
-  const status = String(b.status ?? 'New Admission');
+  let status = String(b.status ?? 'New Admission');
   if (!(STATUSES as readonly string[]).includes(status)) throw new Error(`Unknown status for ${cas}`);
   const vin = (b.verticals ?? {}) as Record<string, string>;
   const verticals: Record<string, string> = {};
@@ -110,8 +110,14 @@ export function cleanCustomer(b: Record<string, unknown>) {
     for (const l of vlines) verticals[l.vertical] = 'Active';
   }
   const ov = b.invoice_override === null || b.invoice_override === undefined || b.invoice_override === '' ? null : Number(b.invoice_override);
-  if (vlines) return { cas_id: cas, name, start_date, inactive_date, subjects: vlines.reduce((a, l) => a + l.subjects, 0), rate: vlines[0].rate, batch: vlines[0].batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
-  return { cas_id: cas, name, start_date, inactive_date, subjects, rate, batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
+  const out = vlines
+    ? { cas_id: cas, name, start_date, inactive_date, subjects: vlines.reduce((a, l) => a + l.subjects, 0), rate: vlines[0].rate, batch: vlines[0].batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) }
+    : { cas_id: cas, name, start_date, inactive_date, subjects, rate, batch, country, currency, invoice_override: ov, verticals, vlines, status, notes: String(b.notes ?? '').slice(0, 500) };
+  // A record with no country, no price and no inactive date is only a placeholder (a CAS ID put in and not filled; older former students without a start date are left as they are): it is tagged "Needs update", never counted as active, new or inactive.
+  const blank = !!out.start_date && !out.country && invoiceOf(out) <= 0 && !out.inactive_date;
+  if (blank) out.status = 'Needs update';
+  else if (out.status === 'Needs update') out.status = 'New Admission';
+  return out;
 }
 
 /** The month that is open for invoicing. Created for the current month the first time. */

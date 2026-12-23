@@ -30,7 +30,7 @@ export const PATCH = handler(async (req) => {
   const ids = (b.ids ?? []).filter((n) => Number.isInteger(n));
   if (!ids.length) throw new HttpError(400, 'Tick at least one student');
   if (b.action === 'delete') await sql`DELETE FROM ins_customers WHERE id = ANY(${ids})`;
-  else if (b.action === 'status' && ['Active', 'Inactive', 'New Admission'].includes(String(b.status))) {
+  else if (b.action === 'status' && ['Active', 'Inactive', 'New Admission', 'Needs update'].includes(String(b.status))) {
     await sql`UPDATE ins_customers SET status = ${String(b.status)}, updated_at = now(),
       inactive_date = CASE WHEN ${String(b.status)} = 'Inactive' THEN COALESCE(inactive_date, CURRENT_DATE) ELSE NULL END WHERE id = ANY(${ids})`;
   } else throw new HttpError(400, 'Unknown action');

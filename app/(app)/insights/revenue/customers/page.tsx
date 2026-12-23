@@ -12,9 +12,9 @@ const BG: Record<string, string> = { Connectadot: '#E4ECFF', Clefverse: '#FFEFD3
 export default async function CustomersPage() {
   const u = await requireUser();
   const rates = await getRates();
-  const [c] = await sql<{ active: number; newa: number; inactive: number; total: number }[]>`
+  const [c] = await sql<{ active: number; newa: number; inactive: number; nu: number; total: number }[]>`
     SELECT count(*) FILTER (WHERE status='Active')::int active, count(*) FILTER (WHERE status='New Admission')::int newa,
-           count(*) FILTER (WHERE status='Inactive')::int inactive, count(*)::int total FROM ins_customers`;
+           count(*) FILTER (WHERE status='Inactive')::int inactive, count(*) FILTER (WHERE status='Needs update')::int nu, count(*)::int total FROM ins_customers`;
   const vc = await sql<{ v: string; n: number }[]>`
     SELECT k v, count(*)::int n FROM ins_customers, jsonb_each_text(verticals) AS e(k, val) WHERE status = 'Active' AND val = 'Active' GROUP BY k`;
   const vmap = Object.fromEntries(vc.map((x) => [x.v, x.n]));
@@ -23,7 +23,8 @@ export default async function CustomersPage() {
   const admin = u.role === 'admin'; const pct = (n: number) => `${Math.round((n / (c.total || 1)) * 100)}% of all`;
   return (
     <InsightsShell title="Customers" actions={admin ? <><Link className="btn" href="/insights/revenue/customers/new">＋ Add customer</Link></> : undefined}>
-      <Tiles items={[['All customers', c.total.toLocaleString('en-IN'), 'Active, new and inactive', 'b', undefined, '/insights/revenue/customers/all'], ['Active students', String(c.active), pct(c.active), 'g', undefined, '/insights/revenue/customers/all?status=Active'], ['New admissions', String(c.newa), mlabel, 'o', 'plus', '/insights/revenue/customers/all?status=New%20Admission'], ['Inactive', String(c.inactive), pct(c.inactive), 'r', undefined, '/insights/revenue/customers/all?status=Inactive']]} />
+      <Tiles items={[['All customers', c.total.toLocaleString('en-IN'), 'Active, new, inactive and needs update', 'b', undefined, '/insights/revenue/customers/all'], ['Active students', String(c.active), pct(c.active), 'g', undefined, '/insights/revenue/customers/all?status=Active'], ['New admissions', String(c.newa), mlabel, 'o', 'plus', '/insights/revenue/customers/all?status=New%20Admission'], ['Inactive', String(c.inactive), pct(c.inactive), 'r', undefined, '/insights/revenue/customers/all?status=Inactive']
+        , ...(c.nu ? [['Needs update', String(c.nu), 'Fill in or delete', 'o', undefined, '/insights/revenue/customers/all?status=Needs%20update'] as [string, string, string, string, undefined, string]] : [])]} cols={c.nu ? 5 : 4} />
       <div className="uk-card"><h2>Active students by vertical</h2>
         <div className="uk-vcards" style={{ marginTop: 12 }}>{VERTICALS.map((v) => <Link key={v} href={`/insights/revenue/customers/all?status=Active&vertical=${v}`} className="uk-vc" style={{ background: BG[v] }}><small><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</small><b>{vmap[v] ?? 0}</b><span>active students</span><Bar pct={((vmap[v] ?? 0) / (c.active || 1)) * 100} color={VCOLOR[v]} /></Link>)}</div></div>
       <div className="uk-card"><div className="ix-head"><h2>New admissions · {mlabel.split(' ')[0]}</h2><Link className="ix-pill" href="/insights/revenue/customers/all?status=New%20Admission">View all</Link></div>
