@@ -1,16 +1,26 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import CardRow from '@/components/CardRow';
-import Icon from '@/components/Icon';
 
 export const metadata = { title: 'Insights · Chapterone Academy' };
 
-const SOON = [
-  { name: 'Cash Analytics', text: 'How cash is coming in against what was invoiced, and where the balance stands.', icon: 'bank' },
-  { name: 'Expense Analytics', text: 'Where the money goes: spend by unit, vendor and month, side by side.', icon: 'expenses' },
-  { name: 'Retention Analytics', text: 'How long students stay, and the months where they are most likely to leave.', icon: 'trend' },
-  { name: 'Forecast and Budget', text: 'Next quarter\'s revenue and cost, set against the budget.', icon: 'report' },
-  { name: 'Project Profitability', text: 'Cost, income and margin for every project.', icon: 'card' },
+const ART = [
+  'radial-gradient(circle at 22% 78%,#FF3B1F 0,transparent 46%),radial-gradient(circle at 78% 28%,#FFB347 0,transparent 42%),radial-gradient(circle at 55% 55%,#B3122B 0,transparent 60%),#2A0A12',
+  'radial-gradient(circle at 25% 75%,#2A7BE8 0,transparent 48%),radial-gradient(circle at 80% 25%,#9AD0FF 0,transparent 40%),radial-gradient(circle at 55% 55%,#1B3FB5 0,transparent 60%),#0B1A4A',
+  'radial-gradient(circle at 25% 75%,#8B5CF6 0,transparent 48%),radial-gradient(circle at 78% 25%,#F0ABFC 0,transparent 40%),radial-gradient(circle at 55% 55%,#5B21B6 0,transparent 60%),#1E0B3A',
+  'radial-gradient(circle at 25% 75%,#14B8A6 0,transparent 48%),radial-gradient(circle at 78% 25%,#A7F3D0 0,transparent 40%),radial-gradient(circle at 55% 55%,#0F766E 0,transparent 60%),#06302C',
+  'radial-gradient(circle at 25% 75%,#F59E0B 0,transparent 48%),radial-gradient(circle at 78% 25%,#FDE68A 0,transparent 40%),radial-gradient(circle at 55% 55%,#D97706 0,transparent 60%),#3A1F04',
+  'radial-gradient(circle at 25% 75%,#EC4899 0,transparent 48%),radial-gradient(circle at 78% 25%,#FBCFE8 0,transparent 40%),radial-gradient(circle at 55% 55%,#BE185D 0,transparent 60%),#3A0A24',
+  'radial-gradient(circle at 25% 75%,#22C55E 0,transparent 48%),radial-gradient(circle at 78% 25%,#BBF7D0 0,transparent 40%),radial-gradient(circle at 55% 55%,#15803D 0,transparent 60%),#06280F',
+];
+const MODULES: { name: string; text: string; tag: string; art: string; href?: string }[] = [
+  { name: 'Customer and Revenue Analytics', text: 'Every student, every invoice and every month: customers, invoicing, revenue summary, joining and churn, and the monthly register.', tag: 'Customers · Revenue', art: ART[0], href: '/insights/revenue' },
+  { name: 'Pricing', text: 'Fees for every vertical in every country, a monthly against bulk quote with a message for parents, and pricing PDFs and videos.', tag: 'Fees · Quotes', art: ART[1] },
+  { name: 'Competitor and Risk Workbook', text: 'Chapter One\'s competitive position and risk, in one dashboard.', tag: 'Position · Risk', art: ART[2] },
+  { name: 'Churn and Unit Economics Review', text: 'Why students leave, and what each student earns and costs.', tag: 'Churn · Unit economics', art: ART[3] },
+  { name: 'Marketing and Pricing Review', text: 'How marketing and pricing choices are working.', tag: 'Marketing · Pricing', art: ART[4] },
+  { name: 'Financial Model', text: 'The scenario dashboard for Chapter One\'s financial model.', tag: 'Scenarios', art: ART[5] },
+  { name: 'Vertical Performance Dashboard', text: 'How each vertical is performing.', tag: 'Verticals', art: ART[6] },
 ];
 
 export default async function InsightsHome() {
@@ -25,21 +35,24 @@ export default async function InsightsHome() {
       </header>
       <div className="ia-globe" aria-hidden="true" />
       <h1>Choose a category <span>↴</span></h1>
-      <CardRow count={6}>
-        <Link href="/insights/revenue" className="ia-c on">
-          <div className="ia-vis"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m6 7H2" /></svg><b>Customer and Revenue Analytics</b></div>
-          <hr />
-          <p>Every student, every invoice and every month: customers, invoicing, revenue summary, joining and churn, and the monthly register.</p>
-          <span className="ia-go">Open <i>→</i></span>
-        </Link>
-        {SOON.map((a) => (
-          <div key={a.name} className="ia-c off" aria-disabled="true">
-            <h2>{a.name}</h2>
-            <hr />
-            <p>{a.text}</p>
-            <span className="ia-go"><span className="ia-ci"><Icon name={a.icon} size={18} /></span><em>Coming soon</em></span>
-          </div>
-        ))}
+      <CardRow count={MODULES.length}>
+        {MODULES.map((m, i) => {
+          const n = String(i + 1).padStart(2, '0');
+          const inner = (
+            <>
+              <div className="fc-art" style={{ background: m.art }}><span>{m.tag}</span></div>
+              <div className="fc-body">
+                <i className="fc-tab" />
+                <h2>{m.name}</h2>
+                <p>{m.text}</p>
+                <div className="fc-foot"><span><b>{n}</b><small>Module</small></span><em>{m.href ? <>Open <i>→</i></> : 'Coming soon'}</em></div>
+              </div>
+            </>
+          );
+          return m.href
+            ? <Link key={m.name} href={m.href} className="fc on">{inner}</Link>
+            : <div key={m.name} className="fc off" aria-disabled="true">{inner}</div>;
+        })}
       </CardRow>
     </div>
   );
