@@ -508,3 +508,44 @@ INSERT INTO rz_history (month, payments, gross, fee, gst, refunds, setl_n, setl_
 ('2026-02-01',185,1278351.46,45247.78,6893.64,0.00,22,1164261.62),
 ('2026-03-01',218,1669837.48,59102.45,9004.50,4264.56,20,1401090.83)
 ON CONFLICT (month) DO NOTHING;
+
+-- Insights · Customer and Revenue Analytics
+CREATE TABLE IF NOT EXISTS ins_customers (
+  id serial PRIMARY KEY,
+  cas_id text NOT NULL UNIQUE,
+  name text NOT NULL,
+  start_date date,
+  inactive_date date,
+  subjects int NOT NULL DEFAULT 1,
+  rate numeric(12,2) NOT NULL DEFAULT 0,
+  batch int NOT NULL DEFAULT 4,
+  country text,
+  currency text NOT NULL DEFAULT 'INR',
+  invoice_override numeric(14,2),
+  verticals jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'New Admission' CHECK (status IN ('Active','Inactive','New Admission')),
+  notes text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+-- Price per vertical: [{vertical, subjects, rate, batch}]. When present the invoice is the sum of these lines.
+ALTER TABLE ins_customers ADD COLUMN IF NOT EXISTS vlines jsonb;
+CREATE INDEX IF NOT EXISTS ins_customers_status_idx ON ins_customers (status);
+-- One exchange rate per currency per day (INR per 1 unit), fetched at 10:30 India time.
+CREATE TABLE IF NOT EXISTS ins_fx (
+  day date NOT NULL, currency text NOT NULL, rate numeric(14,6) NOT NULL,
+  source text NOT NULL DEFAULT '', fetched_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (day, currency)
+);
+-- The invoicing tracker: one row per customer per month. A closed month is frozen into these rows.
+CREATE TABLE IF NOT EXISTS ins_months (
+  month date PRIMARY KEY, status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  closed_at timestamptz, closed_by int REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS ins_invoices (
+  month date NOT NULL REFERENCES ins_months(month) ON DELETE CASCADE,
+  customer_id int NOT NULL REFERENCES ins_customers(id) ON DELETE CASCADE,
+  sent boolean NOT NULL DEFAULT false, sent_date date, note text NOT NULL DEFAULT '',
+  snap jsonb,
+  PRIMARY KEY (month, customer_id)
+);

@@ -1,16 +1,21 @@
-/** Title block of every Customer and Revenue Analytics page. The page menu lives in the layout's side panel. */
-export default function InsightsShell({ title, sub, children }: { active?: string; title: string; sub: string; children: React.ReactNode }) {
+import { Stat } from '@/components/ins/ui';
+
+/** Title block of every Customer and Revenue Analytics page. The page menu lives in the side panel. */
+export default function InsightsShell({ title, sub, actions, children }: { active?: string; title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="ins">
-      <h1 className="ins-h">{title}</h1>
-      <p className="ins-sub">{sub}</p>
+      <div className="ix-head">
+        <div><h1 className="ins-h">{title}</h1>{sub && <p className="ins-sub">{sub}</p>}</div>
+        {actions && <div className="ix-acts">{actions}</div>}
+      </div>
       {children}
     </div>
   );
 }
 
-export function Tiles({ items }: { items: [string, string, string?][] }) {
-  return <div className="ins-tiles">{items.map(([l, v, f]) => <div key={l} className="ins-tile"><span>{l}</span><b>{v}</b>{f && <small>{f}</small>}</div>)}</div>;
+const ICON: Record<string, string> = { b: 'users', g: 'check', o: 'clock', p: 'trend', r: 'arrow' };
+export function Tiles({ items, cols }: { items: [string, string, string?, string?, string?][]; cols?: number }) {
+  return <div className="uk-stats" style={{ gridTemplateColumns: `repeat(${cols ?? Math.min(items.length, 4)},minmax(0,1fr))` }}>{items.map(([l, v, f, c, i]) => <Stat key={l} icon={i ?? ICON[c ?? 'b']} color={c ?? 'b'} label={l} value={v} foot={f} />)}</div>;
 }
 
 export function Empty({ cols, note }: { cols: string[]; note: string }) {

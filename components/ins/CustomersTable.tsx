@@ -1,0 +1,65 @@
+'use client';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { call, inrFmt, dmy, VCOLOR, VERTICALS, invoiceOf, hoursOf, type Cust } from './api';
+
+export default function CustomersTable({ rows, rates, admin }: { rows: Cust[]; rates: Record<string, number>; admin: boolean }) {
+  const r = useRouter();
+  const [tab, setTab] = useState('All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState('');
+  const [page, setPage] = useState(0); const [month, setMonth] = useState(''); const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
+  const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
+  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country)
+    && (!vert || x.verticals?.[vert] === 'Active') && (!month || (x.start_date ?? '').slice(0, 7) === month)), [rows, q, country, vert, month]);
+  const count = (s: string) => base.filter((x) => s === 'All' || x.status === s).length;
+  const tabbed = base.filter((x) => tab === 'All' || x.status === tab);
+  const pages = Math.max(1, Math.ceil(tabbed.length / 25)); const pg = Math.min(page, pages - 1);
+  const shown = tabbed.slice(pg * 25, pg * 25 + 25);
+  const allOn = shown.length > 0 && shown.every((x) => sel.includes(x.id));
+  const toggle = (id: number) => setSel((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id]));
+  async function act(body: object, ask?: string) {
+    if (ask && !confirm(ask)) return;
+    const res = await call('/api/insights/customers', 'PATCH', { ids: sel, ...body });
+    if (!res.ok) { setMsg(res.error ?? 'Failed'); return; }
+    setSel([]); setMsg('Done'); r.refresh();
+  }
+  async function del1(id: number, name: string) {
+    if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
+    const res = await call(`/api/insights/customers/${id}`, 'DELETE'); if (!res.ok) setMsg(res.error ?? 'Failed'); else r.refresh();
+  }
+  const months = useMemo(() => [...new Set(rows.map((x) => (x.start_date ?? '').slice(0, 7)).filter(Boolean))].sort().reverse(), [rows]);
+  return (
+    <div className="card section">
+      <div className="ix-tabs">{['All', 'Active', 'New Admission', 'Inactive'].map((t) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel([]); setPage(0); }}>{t}<em>{count(t)}</em></button>)}</div>
+      <div className="ins-bar">
+        <input className="ins-in" placeholder="Search name or CAS ID" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+        <select className="ins-in" value={country} onChange={(e) => { setCountry(e.target.value); setPage(0); }}><option value="">Any country</option>{countries.map((c) => <option key={c}>{c}</option>)}</select>
+        <select className="ins-in" value={vert} onChange={(e) => { setVert(e.target.value); setPage(0); }}><option value="">Any vertical</option>{VERTICALS.map((v) => <option key={v}>{v}</option>)}</select>
+        <select className="ins-in" value={month} onChange={(e) => { setMonth(e.target.value); setPage(0); }}><option value="">Any start month</option>{months.map((m) => <option key={m}>{m}</option>)}</select>
+        {admin && <Link className="btn" style={{ marginLeft: 'auto' }} href="/insights/revenue/customers/new">＋ Add customer</Link>}
+      </div>
+      {admin && sel.length > 0 && <div className="ix-bulk"><b>{sel.length} selected</b>
+        <button onClick={() => act({ action: 'status', status: 'Active' })}>Set Active</button>
+        <button onClick={() => act({ action: 'status', status: 'Inactive' })}>Set Inactive</button>
+        <button className="danger" onClick={() => act({ action: 'delete' }, `Delete ${sel.length} customers? This cannot be undone.`)}>Delete</button>
+        <button onClick={() => setSel([])}>Clear</button></div>}
+      {msg && <p className="muted" style={{ fontSize: 12 }}>{msg}</p>}
+      <div className="table-wrap"><table className="ix-t"><thead><tr>
+        {admin && <th><input type="checkbox" checked={allOn} onChange={() => setSel(allOn ? [] : shown.map((x) => x.id))} /></th>}
+        <th>CAS ID</th><th>Name</th><th>Start</th><th>Inactive</th><th>Country</th><th className="num">Subj</th><th className="num">Rate</th><th className="num">Batch</th><th className="num">Invoice</th><th className="num">INR</th><th className="num">Per hr INR</th><th>Vertical</th><th>Status</th>{admin && <th />}</tr></thead>
+        <tbody>{shown.map((x) => { const inv = invoiceOf(x); return (
+          <tr key={x.id}>
+            {admin && <td><input type="checkbox" checked={sel.includes(x.id)} onChange={() => toggle(x.id)} /></td>}
+            <td>{x.cas_id}</td><td>{x.name}</td><td>{dmy(x.start_date)}</td><td>{dmy(x.inactive_date)}</td><td>{x.country ?? '—'}</td>
+            <td className="num">{x.subjects}</td><td className="num">{x.rate}</td><td className="num">{x.batch}</td>
+            <td className="num">{x.currency} {inv.toLocaleString('en-IN')}</td><td className="num">{inrFmt(inv * (rates[x.currency] ?? 0))}</td>
+            <td className="num">{inrFmt(hoursOf(x) ? (inv * (rates[x.currency] ?? 0)) / hoursOf(x) : 0)}</td><td>{VERTICALS.filter((v) => x.verticals?.[v] === 'Active').map((v) => <span key={v} className="ix-vt"><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</span>)}</td>
+            <td><span className={`ix-st ${x.status.replace(' ', '')}`}>{x.status}</span></td>
+            {admin && <td className="ix-rowacts"><Link href={`/insights/revenue/customers/${x.id}`}>Edit</Link> <button onClick={() => del1(x.id, x.name)}>Delete</button></td>}
+          </tr>); })}
+          {!shown.length && <tr><td colSpan={15} className="muted" style={{ padding: 20 }}>No customers match.</td></tr>}</tbody></table></div>
+      <div className="ix-pager"><span className="muted">{tabbed.length ? `${pg * 25 + 1}–${Math.min(tabbed.length, pg * 25 + 25)} of ${tabbed.length}` : '0 results'}</span>
+        <button disabled={pg === 0} onClick={() => setPage(pg - 1)}>‹ Prev</button><b>{pg + 1} / {pages}</b><button disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}>Next ›</button></div>
+    </div>
+  );
+}

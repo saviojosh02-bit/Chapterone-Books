@@ -58,8 +58,8 @@ export function railFor(path: string): { ws: Workspace; items: NavItem[] } {
   if (path === '/insights/revenue' || path.startsWith('/insights/revenue/')) {
     return { ws, items: [
       { href: '/insights', label: 'All areas', match: [], exact: true, icon: 'grid' },
+      { href: '/insights/revenue/customers', label: 'Customers', match: ['/insights/revenue/customers'], exact: false, icon: 'users' },
       { href: '/insights/revenue', label: 'Revenue summary', match: [], exact: true, icon: 'revenue' },
-      { href: '/insights/revenue/customers', label: 'Customers', match: [], exact: true, icon: 'users' },
       { href: '/insights/revenue/invoicing', label: 'Invoicing tracker', match: [], exact: true, icon: 'receipt' },
       { href: '/insights/revenue/churn', label: 'Joining and churn', match: [], exact: true, icon: 'trend' },
       { href: '/insights/revenue/register', label: 'Monthly register', match: [], exact: true, icon: 'archive' },
