@@ -549,3 +549,8 @@ CREATE TABLE IF NOT EXISTS ins_invoices (
   snap jsonb,
   PRIMARY KEY (month, customer_id)
 );
+-- Invoicing tracker v2: a new admission counts as raised when added (skipped = no invoice went out, reason in note);
+-- sent_again tracks a further invoice to a new admission; actual = amount invoiced in the customer's currency when below the full price.
+ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS sent_again boolean NOT NULL DEFAULT false;
+ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS skipped boolean NOT NULL DEFAULT false;
+ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS actual numeric;

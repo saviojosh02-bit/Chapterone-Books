@@ -23,7 +23,8 @@ export default async function Report({ searchParams }: { searchParams: Promise<{
   const tbl = (a: R[]) => <table className="ix-t" style={{ width: '100%' }}><thead><tr><th /><th className="num">Count</th><th className="num">Value (INR)</th></tr></thead><tbody>
     <tr><td><i className="ix-dot" style={{ background: '#10B981' }} />Invoice sent</td><td className="num">{a.filter((r) => r.sent).length}</td><td className="num">{num(sum(a.filter((r) => r.sent)))}</td></tr>
     <tr><td><i className="ix-dot" style={{ background: '#F59E0B' }} />Invoice pending</td><td className="num">{a.filter((r) => !r.sent).length}</td><td className="num">{num(sum(a.filter((r) => !r.sent)))}</td></tr></tbody></table>;
-  const notes = rows.filter((r) => !r.sent && r.note.trim());
+  const shortOf = (r: R) => Number((r.snap as { short?: number }).short) || 0;
+  const notes = rows.filter((r) => (!r.sent || shortOf(r) > 0) && r.note.trim());
   return (
     <InsightsShell title="Internal report" sub="One month at a glance: students, MRR, invoices sent and not sent."
       actions={<MonthSelect label="Reporting month:" base="/insights/revenue/report" value={month.slice(0, 7)} months={months.map((x) => ({ v: x.month.slice(0, 7), l: monthLabel(x.month) }))} />}>
@@ -36,9 +37,9 @@ export default async function Report({ searchParams }: { searchParams: Promise<{
         <Stat icon="dollar" color="p" label="Total invoice base" value={rs(sum(rows))} />
       </div>
       <div className="uk-two"><div className="uk-card"><h2>Existing students invoicing</h2>{tbl(ex)}</div><div className="uk-card"><h2>New admission invoicing</h2>{tbl(nw)}</div></div>
-      <div className="uk-card"><h2>Notes and reasons</h2><p>Why invoices were not sent</p>
+      <div className="uk-card"><h2>Notes and reasons</h2><p>Why invoices were not sent or were billed short</p>
         <div className="table-wrap"><table className="ix-t" style={{ width: '100%' }}><thead><tr><th>Customer</th><th>Reason</th></tr></thead>
-          <tbody>{notes.slice(0, 60).map((r) => <tr key={r.snap.cas_id}><td><b>{r.snap.cas_id}</b> · {r.snap.name}</td><td><span className="uk-tag">{r.note}</span></td></tr>)}
+          <tbody>{notes.slice(0, 60).map((r) => <tr key={r.snap.cas_id}><td><b>{r.snap.cas_id}</b> · {r.snap.name}</td><td><span className="uk-tag">{r.note}</span>{shortOf(r) > 0 && <small className="muted"> · short {rs(shortOf(r))}</small>}</td></tr>)}
             {!notes.length && <tr><td colSpan={2} className="muted" style={{ padding: 16 }}>No reasons were written.</td></tr>}</tbody></table></div>
         {notes.length > 60 && <p className="muted" style={{ fontSize: 12 }}>Showing 60 of {notes.length}.</p>}</div>
     </InsightsShell>
