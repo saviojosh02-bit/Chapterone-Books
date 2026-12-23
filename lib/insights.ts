@@ -38,7 +38,18 @@ export function verticalShares(c: Priced & { verticals: Record<string, string> }
 
 export type Rates = { map: Record<string, number>; day: string | null; fetchedAt: string | null; source: string };
 /** The rate of the day: the latest fetched on or before today (or before the given date). */
+let lastTry = 0;
+/** After 10:00 India time, if today's rate is not stored yet (the scheduler missed), fetch it once. Never overwrites a rate already stored for the day. */
+async function ensureTodayRate() {
+  const ist = new Date(Date.now() + 5.5 * 3600_000);
+  if (ist.getUTCHours() < 10 || Date.now() - lastTry < 10 * 60_000) return;
+  const [has] = await sql<{ n: number }[]>`SELECT count(*)::int n FROM ins_fx WHERE day = ${istToday()}`;
+  if (has.n) return;
+  lastTry = Date.now();
+  try { await fetchRatesNow(); } catch { /* keep using the last stored rate */ }
+}
 export async function getRates(onOrBefore?: string): Promise<Rates> {
+  if (!onOrBefore) await ensureTodayRate();
   const d = onOrBefore ?? istToday();
   const rows = await sql<{ currency: string; rate: number; day: string; fetched_at: string; source: string }[]>`
     SELECT DISTINCT ON (currency) currency, rate, day, fetched_at, source FROM ins_fx WHERE day <= ${d} ORDER BY currency, day DESC`;
@@ -53,7 +64,7 @@ export const hoursPerMonth = (c: Pick<Customer, 'subjects' | 'batch'> & { vlines
 /** Fetches INR per unit for each currency from the market data source and stores it for today (India date). */
 export async function fetchRatesNow(): Promise<{ day: string; count: number; source: string }> {
   const syms = CURRENCIES.filter((c) => c !== 'INR');
-  const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=INR&symbols=${syms.join(',')}`, { cache: 'no-store' });
+  const r = await fetch(`${process.env.FX_API_URL || 'https://api.frankfurter.dev/v1/latest'}?base=INR&symbols=${syms.join(',')}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`Rate source answered ${r.status}`);
   const j = (await r.json()) as { rates?: Record<string, number> };
   const day = istToday();
@@ -62,7 +73,7 @@ export async function fetchRatesNow(): Promise<{ day: string; count: number; sou
     if (!perInr) continue;
     const rate = Math.round((1 / perInr) * 1e6) / 1e6;
     await sql`INSERT INTO ins_fx (day, currency, rate, source) VALUES (${day}, ${cur}, ${rate}, 'frankfurter (ECB)')
-      ON CONFLICT (day, currency) DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = now()`;
+      ON CONFLICT (day, currency) DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, fetched_at = now() WHERE ins_fx.source <> 'frankfurter (ECB)'`;
     n++;
   }
   if (!n) throw new Error('The rate source sent no rates');
