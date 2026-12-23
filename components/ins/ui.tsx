@@ -28,8 +28,11 @@ export function Ring({ pct, label = 'raised' }: { pct: number; label?: string })
   return <div className="uk-ring"><svg viewBox="0 0 108 108"><circle cx="54" cy="54" r={r} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="9" /><circle cx="54" cy="54" r={r} fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(Math.min(100, pct) / 100) * c} ${c}`} transform="rotate(-90 54 54)" /></svg><div><b>{Math.round(pct)}%</b><span>{label}</span></div></div>;
 }
 
-export function Banner({ title, sub, pct, children }: { title: string; sub: string; pct?: number; children?: ReactNode }) {
-  return <div className="uk-banner"><div><h2>{title}</h2><p>{sub}</p><div className="uk-bacts">{children}</div></div>{pct !== undefined && <Ring pct={pct} />}</div>;
+export type BannerSplit = { label: string; sent: number; total: number };
+export function Banner({ title, sub, pct, split, children }: { title: string; sub: string; pct?: number; split?: BannerSplit[]; children?: ReactNode }) {
+  return <div className="uk-banner"><div style={{ flex: 1, minWidth: 0 }}><h2>{title}</h2><p>{sub}</p>
+    {split && <div className="uk-bsplit">{split.map((t) => { const q = t.total ? Math.round((t.sent / t.total) * 100) : 0; return <div key={t.label} className="uk-bs"><div className="uk-bs-h"><span>{t.label}</span><b>{q}%</b></div><div className="uk-bs-bar"><i style={{ width: `${q}%` }} /></div><small>{t.sent.toLocaleString('en-IN')} of {t.total.toLocaleString('en-IN')} invoices raised</small></div>; })}</div>}
+    <div className="uk-bacts">{children}</div></div>{pct !== undefined && <Ring pct={pct} />}</div>;
 }
 
 export function Donut({ parts, center }: { parts: { v: number; color: string }[]; center: string }) {

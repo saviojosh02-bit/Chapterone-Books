@@ -24,7 +24,7 @@ export default async function Register() {
   const last = rows[0], pct = op.total ? Math.round((op.raised / op.total) * 100) : 0;
     return (
     <InsightsShell title="Monthly register" sub="Every closed month in one place. Click a month for its detailed register." actions={<span className="ix-pill">Admin only</span>}>
-      <Banner title={`${op.name} · Open`} sub={`${op.raised} of ${op.total} invoices raised. Closing saves the month here and opens ${op.sum.nextName}.`} pct={pct}>
+      <Banner title={`${op.name} · Open`} sub={`${op.raised} of ${op.total} invoices raised. Closing saves the month here and opens ${op.sum.nextName}.`} pct={pct} split={[{ label: 'Active customers', sent: op.sum.aS, total: op.sum.aN }, { label: 'New admissions', sent: op.sum.nS, total: op.sum.nN }]}>
         {u.role === 'admin' && <CloseMonth label={`Close ${op.name.split(' ')[0]}`} monthName={op.name} sum={op.sum} />}
         <Link href="/insights/revenue/invoicing">Invoicing tracker</Link>
       </Banner>
