@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { apiUser, audit, handler } from '@/lib/auth';
 import { getRates, invoiceOf, inrOf, verticalShares, nextMonth, openMonth, type Customer } from '@/lib/insights';
+import { liveFigures, saveHistory } from '@/lib/insHistory';
 
 /**
  * Closes the open month: freezes every student, amount, status, tick, amount invoiced and reason into the register,
+ * saves the month's joining, churn and active students with it (so the two always agree),
  * moves the month's new admissions to Active, then opens the next month with ticks cleared.
  */
 export const POST = handler(async (req) => {
@@ -14,6 +16,8 @@ export const POST = handler(async (req) => {
   const cs = await sql<Customer[]>`SELECT * FROM ins_customers WHERE status IN ('Active','New Admission') ORDER BY cas_id`;
   const cur = await sql<{ customer_id: number; sent: boolean; skipped: boolean; sent_again: boolean; actual: string | null }[]>`SELECT customer_id, sent, skipped, sent_again, actual FROM ins_invoices WHERE month = ${month}`;
   const im = new Map(cur.map((r) => [r.customer_id, r]));
+  const everyone = await sql<Customer[]>`SELECT * FROM ins_customers`;
+  const fig = liveFigures(everyone, rates.map, month.slice(0, 7)); fig.active = cs.length;
   let promoted = 0;
   await sql.begin(async (tx) => {
     for (const c of cs) {
@@ -28,6 +32,7 @@ export const POST = handler(async (req) => {
       await tx`INSERT INTO ins_invoices (month, customer_id, sent, snap) VALUES (${month}, ${c.id}, ${raised}, ${tx.json(snap as never)})
         ON CONFLICT (month, customer_id) DO UPDATE SET snap = EXCLUDED.snap, sent = EXCLUDED.sent`;
     }
+    await saveHistory(tx, month, fig, 'register close');
     await tx`UPDATE ins_months SET status = 'closed', closed_at = now(), closed_by = ${user.id} WHERE month = ${month}`;
     await tx`INSERT INTO ins_months (month) VALUES (${nextMonth(month)}) ON CONFLICT DO NOTHING`;
     const up = await tx`UPDATE ins_customers SET status = 'Active', updated_at = now() WHERE status = 'New Admission' RETURNING id`;

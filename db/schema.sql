@@ -554,3 +554,11 @@ CREATE TABLE IF NOT EXISTS ins_invoices (
 ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS sent_again boolean NOT NULL DEFAULT false;
 ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS skipped boolean NOT NULL DEFAULT false;
 ALTER TABLE ins_invoices ADD COLUMN IF NOT EXISTS actual numeric;
+
+-- Joining and churn history: one row per month. April to November 2026 come from the earlier joining and churn sheet;
+-- later months are saved from the start and inactive dates when the month is closed with the register.
+CREATE TABLE IF NOT EXISTS ins_history (
+  month date PRIMARY KEY, joined int NOT NULL DEFAULT 0, joined_inr numeric NOT NULL DEFAULT 0, churned int NOT NULL DEFAULT 0, churned_inr numeric NOT NULL DEFAULT 0,
+  j_country jsonb NOT NULL DEFAULT '{}', j_vertical jsonb NOT NULL DEFAULT '{}', c_country jsonb NOT NULL DEFAULT '{}', c_vertical jsonb NOT NULL DEFAULT '{}',
+  active int, source text NOT NULL DEFAULT '', saved_at timestamptz NOT NULL DEFAULT now()
+);
