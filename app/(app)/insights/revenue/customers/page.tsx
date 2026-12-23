@@ -30,7 +30,6 @@ export default async function CustomersPage() {
         <div className="table-wrap" style={{ marginTop: 10 }}><table className="ix-t"><thead><tr><th>Student</th><th>Start date</th><th>Verticals</th><th className="num">Invoice (INR)</th></tr></thead>
           <tbody>{nw.map((x) => <tr key={x.id}><td><b>{x.cas_id}</b> · {x.name}</td><td>{x.start_date ?? '—'}</td><td>{VERTICALS.filter((v) => x.verticals?.[v] === 'Active').map((v) => <span key={v} className="ix-vt"><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</span>)}</td><td className="num">₹{inrOf(invoiceOf(x), x.currency, rates.map).toLocaleString('en-IN')}</td></tr>)}
             {!nw.length && <tr><td colSpan={4} className="muted" style={{ padding: 16 }}>No new admissions.</td></tr>}</tbody></table></div>
-        {admin && <div className="uk-banner" style={{ margin: '16px 0 0', padding: '18px 22px' }}><div><h2 style={{ fontSize: 18, margin: '0 0 4px' }}>When {mlabel.split(' ')[0]} is finished</h2><p style={{ margin: 0 }}>Move the {c.newa} new admissions to Active. The next month then starts with a fresh new admissions list. Nothing moves by itself.</p></div><div className="uk-bacts"><Link href="/insights/revenue/customers/move">Move {c.newa} to Active</Link></div></div>}
       </div>
     </InsightsShell>
   );
