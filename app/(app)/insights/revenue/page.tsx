@@ -45,7 +45,7 @@ export default async function SummaryPage() {
           <Banner title={`${monthLabel(month)} is open`} sub={`${raised} of ${act.length} invoices are raised. Close the month once invoicing is done.`} pct={pct}>
             <Link href="/insights/revenue/invoicing">Open invoicing tracker</Link>{u.role === 'admin' && <CloseMonth monthName={monthLabel(month)} />}
           </Banner>
-          <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 0 }}>
+          <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))', marginTop: 0 }}>
             <Stat icon="users" color="b" label="Active students" value={String(act.length)} />
             <Stat icon="dollar" color="g" label="Monthly revenue" value={L(tot)} />
             <Stat icon="receipt" color="o" label="Invoices pending" value={String(pending)} />

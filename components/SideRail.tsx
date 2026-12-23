@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Icon from './Icon';
@@ -10,7 +11,10 @@ export default function SideRail() {
   const month = useSearchParams().get('month');
   const { ws, items } = railFor(path);
   if (path === '/insights') return null;
-  const open = path.startsWith('/insights/');
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => { try { setPinned(localStorage.getItem('rail-pinned') === '1'); } catch {} }, []);
+  const togglePin = () => setPinned((p) => { const n = !p; try { localStorage.setItem('rail-pinned', n ? '1' : '0'); } catch {} return n; });
+  const open = path.startsWith('/insights/') && pinned;
   const isIns = ws.key === 'insights';
   const isOn = (n: (typeof items)[number]) => n.exact ? path === n.href : n.match.some((p) => path === p || path.startsWith(p + '/'));
   async function signOut() { await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = '/login'; }
@@ -33,6 +37,7 @@ export default function SideRail() {
           })}
         </div>
         <div className="rl-f">
+          {path.startsWith('/insights/') && <button type="button" title={pinned ? 'Collapse the menu' : 'Keep the menu open'} onClick={togglePin}><span className="rl-ic"><Icon name="grid" size={20} /></span><span className="rl-lb">{pinned ? 'Collapse menu' : 'Keep menu open'}</span></button>}
           <Link href="/settings" title="Settings" className={path.startsWith('/settings') ? 'rl-cur' : ''}><span className={`rl-ic ${path.startsWith('/settings') ? 'on' : ''}`}><Icon name="settings" size={20} /></span><span className="rl-lb">Settings</span></Link>
           <button type="button" title="Sign out" onClick={signOut}><span className="rl-ic"><Icon name="logout" size={20} /></span><span className="rl-lb">Sign out</span></button>
         </div>
