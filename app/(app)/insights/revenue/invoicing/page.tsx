@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import InsightsShell from '@/components/InsightsShell';
 import Tracker, { type TRow } from '@/components/ins/Tracker';
 import { Banner, Stat, Bar } from '@/components/ins/ui';
-import { CloseMonth } from '@/components/ins/Close';
+import Link from 'next/link';
 import { CUSTOMER_COLS, getRates, invoiceOf, inrOf, monthLabel, nextMonth, openMonth, verticalShares, VERTICALS, VCOLOR, type Customer } from '@/lib/insights';
 
 export const dynamic = 'force-dynamic';
@@ -41,12 +41,11 @@ export default async function Invoicing() {
     const sh = (r: Row) => (verticalShares(r.c)[v] ?? 0) * r.rate;
     return { v, n: a.length, s: s.length, p: p.length, si: sum(s, sh), pi: sum(p, sh) };
   });
-  const sumP = { aN: act.length, aS: aS.length, aSInr: aR, aPInr: sum(aP, exp), nN: neu.length, nS: nS.length, nSInr: nR, nPInr: sum(nP, exp), nAgain: ag.length, nAgainInr: agR, shortN: shortRows.length, shortInr, noReason, nextName };
   const trow = (label: string, n: number, sent: number, pend: number, ri: number, pi: number, sh: string, bold?: boolean) => <tr style={bold ? { fontWeight: 700 } : undefined}><td>{label}</td><td className="num">{n}</td><td className="num" style={{ color: '#12875A', fontWeight: 700 }}>{sent}</td><td className="num" style={{ color: '#C47A00', fontWeight: 700 }}>{pend}</td><td className="num">{rs(ri)}</td><td className="num">{rs(pi)}</td><td className="num">{sh}</td></tr>;
   return (
     <InsightsShell title="Invoicing tracker">
       <Banner title={`${mn} · Open`} sub="" pct={allPct}>
-        {u.role === 'admin' && <CloseMonth label={`Close ${mn.split(' ')[0]}`} monthName={mn} sum={sumP} />}
+        {u.role === 'admin' && <Link href="/insights/revenue/register" style={{ color: '#fff', fontWeight: 600 }}>{`Close ${mn.split(' ')[0]} in the Monthly register →`}</Link>}
       </Banner>
       <div className="rv-kgl" style={{ margin: '16px 0 18px' }}>Active customers</div>
       <div className="uk-stats" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', marginTop: 0 }}>

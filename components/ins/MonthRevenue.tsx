@@ -5,7 +5,7 @@ import Link from 'next/link';
 export type MRow = { ym: string; es: number; ns: number; em: number; nm: number; open: boolean };
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const QM: Record<string, number[]> = { '1': [4, 5, 6], '2': [7, 8, 9], '3': [10, 11, 12], '4': [1, 2, 3] };
-const href = (r: MRow) => (r.open ? '/insights/revenue/invoicing' : `/insights/revenue/report?m=${r.ym}`);
+const href = (r: MRow) => (r.open ? '/insights/revenue/invoicing' : `/insights/revenue/register/${r.ym}`);
 const rs = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 const L = (n: number) => '₹' + (n / 1e5).toFixed(1) + 'L';
 /** Indian financial year (April to March), by its starting calendar year. */

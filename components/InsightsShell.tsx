@@ -1,4 +1,5 @@
 import { Stat } from '@/components/ins/ui';
+import ExportPage from '@/components/ins/ExportPage';
 
 /** Title block of every Customer and Revenue Analytics page. The page menu lives in the side panel. */
 export default function InsightsShell({ title, sub, actions, children }: { active?: string; title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
@@ -6,7 +7,7 @@ export default function InsightsShell({ title, sub, actions, children }: { activ
     <div className="ins">
       <div className="ix-head">
         <div><h1 className="ins-h">{title}</h1>{sub && <p className="ins-sub">{sub}</p>}</div>
-        {actions && <div className="ix-acts">{actions}</div>}
+        <div className="ix-acts">{actions}<ExportPage title={title} /></div>
       </div>
       {children}
     </div>
