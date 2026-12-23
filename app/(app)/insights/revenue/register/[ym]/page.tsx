@@ -42,7 +42,7 @@ export default async function RegisterMonth({ params }: { params: Promise<{ ym: 
         <Stat icon="plus" color="g" label="Joining" value={h ? String(h.joined) : '—'} />
         <Stat icon="users" color="o" label="Churn" value={h ? String(h.churned) : '—'} />
       </div>
-      <RegisterMonthTable rows={rows} label={label} verticals={[...VERTICALS]} />
+      <RegisterMonthTable rows={rows} label={label} verticals={[...VERTICALS]} ym={ym} />
     </InsightsShell>
   );
 }
