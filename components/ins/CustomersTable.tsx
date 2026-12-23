@@ -8,7 +8,7 @@ export default function CustomersTable({ rows, rates, admin, initial }: { rows: 
   const r = useRouter();
   const [tab, setTab] = useState(['Active', 'New Admission', 'Inactive'].includes(initial?.status ?? '') ? (initial!.status as string) : 'All'); const [q, setQ] = useState(''); const [country, setCountry] = useState(''); const [vert, setVert] = useState(VERTICALS.includes(initial?.vertical ?? '') ? (initial!.vertical as string) : '');
   const [page, setPage] = useState(0);  const [sel, setSel] = useState<number[]>([]); const [msg, setMsg] = useState('');
-  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country) && (!vert || x.verticals?.[vert] === 'Active')), [rows, q, country, vert]);
+  const base = useMemo(() => rows.filter((x) => (!q || (x.name + x.cas_id).toLowerCase().includes(q.toLowerCase())) && (!country || x.country === country) && (!vert || (x.status === 'Inactive' ? !!x.verticals?.[vert] : x.verticals?.[vert] === 'Active'))), [rows, q, country, vert]);
   const countries = useMemo(() => [...new Set(rows.map((x) => x.country).filter(Boolean))].sort() as string[], [rows]);
   const count = (s: string) => base.filter((x) => s === 'All' || x.status === s).length;
   const tabbed = base.filter((x) => tab === 'All' || x.status === tab);
@@ -50,7 +50,7 @@ export default function CustomersTable({ rows, rates, admin, initial }: { rows: 
             <td>{x.cas_id}</td><td>{x.name}</td><td>{dmy(x.start_date)}</td><td>{dmy(x.inactive_date)}</td><td>{x.country ?? '—'}</td>
             <td className="num">{x.subjects}</td><td className="num">{x.rate}</td><td className="num">{x.batch}</td>
             <td className="num">{x.currency} {inv.toLocaleString('en-IN')}</td><td className="num">{inrFmt(inv * (rates[x.currency] ?? 0))}</td>
-            <td className="num">{inrFmt(hoursOf(x) ? (inv * (rates[x.currency] ?? 0)) / hoursOf(x) : 0)}</td><td>{VERTICALS.filter((v) => x.verticals?.[v] === 'Active').map((v) => <span key={v} className="ix-vt"><i className="ix-dot" style={{ background: VCOLOR[v] }} />{v}</span>)}</td>
+            <td className="num">{inrFmt(hoursOf(x) ? (inv * (rates[x.currency] ?? 0)) / hoursOf(x) : 0)}</td><td>{VERTICALS.filter((v) => !!x.verticals?.[v]).map((v) => { const on = x.verticals[v] === 'Active' && x.status !== 'Inactive'; return <span key={v} className="ix-vt" style={on ? undefined : { opacity: 0.55 }} title={on ? 'Active' : 'Inactive'}><i className="ix-dot" style={{ background: on ? VCOLOR[v] : '#9CA3AF' }} />{v}</span>; })}</td>
             <td><span className={`ix-st ${x.status.replace(' ', '')}`}>{x.status}</span></td>
             {admin && <td className="ix-rowacts"><Link href={`/insights/revenue/customers/${x.id}`}>Edit</Link> <button onClick={() => del1(x.id, x.name)}>Delete</button></td>}
           </tr>); })}

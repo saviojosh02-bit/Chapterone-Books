@@ -38,3 +38,9 @@ export function Donut({ parts, center }: { parts: { v: number; color: string }[]
 }
 
 export function Bar({ pct, color }: { pct: number; color: string }) { return <div className="uk-bar"><div style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>; }
+
+/** Column chart: one bar per item, height relative to the tallest. */
+export function Cols({ items, color = '#2A5BD6', fmt }: { items: { label: string; value: number; sub?: string }[]; color?: string; fmt: (n: number) => string }) {
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return <div className="uk-cols">{items.map((i) => <div key={i.label} className="uk-col"><span className="uk-colv">{fmt(i.value)}</span><div className="uk-colbar"><div style={{ height: `${(i.value / max) * 100}%`, background: color }} /></div><b>{i.label}</b>{i.sub && <small>{i.sub}</small>}</div>)}</div>;
+}
