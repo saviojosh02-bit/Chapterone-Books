@@ -20,7 +20,7 @@ export default function WorkspacePicker({ first, isAdmin }: { first: string; isA
   return (
     <div className="ax">
       <div className="ax-frame">
-        <header className="ax-hd"><span className="ax-lg">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo-navy.png" alt="Chapterone Academy" /></span>
+        <header className="ax-hd"><span className="ax-lg ax-lg-blue">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo-white.png" alt="Chapterone Academy" /></span>
           <div className="ax-acts">
             {isAdmin && <button type="button" className="ax-help" onClick={() => setMk(true)}>Create an account <i>+</i></button>}
             {isAdmin && <a className="ax-help" href="/settings#users">Users <i>↗</i></a>}

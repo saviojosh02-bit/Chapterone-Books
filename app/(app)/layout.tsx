@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <div className="frame wr">
-        <SideRail />
+        <Suspense><SideRail /></Suspense>
         <div className="wr-main">
           <Suspense><TopNav user={user} awaiting={n} /></Suspense>
           <main className="main">{children}</main>
