@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { call } from './api';
 
-export const REASONS = ['Student on holiday', 'Class paused', 'No class', 'Class stopped', 'Inactive', 'Advance payment', 'Irregular class', 'Expect to send monthly'];
+export const REASONS = ['Student on holiday', 'Class paused', 'No class', 'Class stopped', 'Inactive', 'Advance payment', 'Irregular class', 'Expect to send monthly', 'Month-End'];
 export type TRow = { id: number; cas_id: string; name: string; country: string | null; status: string; cur: string; price: number; rate: number; inr: number; sent: boolean; skipped: boolean; again: boolean; actual: number | null; note: string };
 const rs = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 const raised = (x: TRow) => (x.status === 'New Admission' ? !x.skipped : x.sent);
