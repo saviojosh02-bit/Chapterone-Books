@@ -10,10 +10,10 @@ export default function SideRail() {
   const path = usePathname();
   const month = useSearchParams().get('month');
   const { ws, items } = railFor(path);
-  if (path === '/insights') return null;
   const [pinned, setPinned] = useState(false);
   useEffect(() => { try { setPinned(localStorage.getItem('rail-pinned') === '1'); } catch {} }, []);
   const togglePin = () => setPinned((p) => { const n = !p; try { localStorage.setItem('rail-pinned', n ? '1' : '0'); } catch {} return n; });
+  if (path === '/insights') return null; // after every hook, so moving between this page and the others never changes the hook count
   const open = path.startsWith('/insights/') && pinned;
   const isIns = ws.key === 'insights';
   const isOn = (n: (typeof items)[number]) => n.exact ? path === n.href : n.match.some((p) => path === p || path.startsWith(p + '/'));
