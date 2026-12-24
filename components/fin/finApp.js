@@ -33,7 +33,10 @@ const $=id=>root.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({
 const sum=(a,f)=>a.reduce((t,x)=>t+(f(x)||0),0),r2=v=>Math.round(v*100)/100;
 const sh=v=>Math.abs(v)>=1e7?`₹${(v/1e7).toFixed(2)} Cr`:Math.abs(v)>=1e5?`₹${(v/1e5).toFixed(2)} L`:W(v);
 const LASTD=BANK.length?BANK[BANK.length-1].d:null, UPD=LASTD?`Bank statement updated till ${fd(LASTD)} ${LASTD.slice(0,4)}`:'No statement imported yet';
-const deptOf=p=>'';
+const DEPT_DEF='Academic Delivery Cost',DEPT_RULE={'E-064':'Leadership Team','E-046':'Leadership Team','E-063':'Leadership Team','E-047':'Sales','E-048':'Sales','E-080':'Performance Marketing','E-090':'Performance Marketing','E-118':'Performance Marketing','E-119':'Performance Marketing','E-106':'Performance Marketing','E-098':'Technical','E-105':'Technical','E-130':'Technical'};
+// department comes from the employee's latest saved split, else the fixed rule above, else Academic Delivery Cost
+const DEPT_LAST={};for(const p of [...PAY].sort((a,b)=>a.m<b.m?-1:1))if(p.split&&p.split.length&&p.split[0].dept)DEPT_LAST[p.sid]=p.split[0].dept;
+const deptOf=p=>DEPT_LAST[p.sid]||DEPT_RULE[p.sid]||DEPT_DEF;
 
 // ---------- fresh start: nothing mapped; you map each one by hand ----------
 const ALLOC=MAPS;           // local bank id -> {cls, lines[], pay[], cards[], stm[], sid, advx:{sid,amt}, note}
