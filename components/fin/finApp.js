@@ -439,19 +439,21 @@ function expLines(){const out=[];
   for(const l of lines()){if(l.k==='pay'&&l.accOnly)continue;if(l.k==='op'&&STAT_CATS.includes(l.cat)){out.push({...l,k:'stat',cashOnly:1,sam:l.am});continue}out.push(l)}
   for(const p of PAY)if(p.fy==='FY26-27'&&!p.nc&&p.gross)for(const l of p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:p.m,cm:null,amt:ctcOf(p)*(+l.pct||0)/100,accOnly:1});
   return out}
-function expenses(){
+function expenses(){S.esrc=S.esrc||'all';
   const nonS=S.scope==='non',acc=!nonS&&S.basis==='accrual',fy=S.efy||CURFY,all=expLines(),fm=fyMonths(fy),qs=S.eq&&QM[S.eq]?fm.filter(m=>QM[S.eq].includes(m.slice(5))):fm;
   const upto=qs.filter(m=>m<=LASTM),em=S.em&&upto.includes(S.em)?S.em:'';
   const unB=m=>BANK.filter(b=>b.wd&&!isHist(b)&&!ALLOC[b.id]&&mo(b.d)===m).length,unC=m=>CARD.filter(c=>!c.dept&&(c.am||c.d.slice(0,7))===m).length,done=m=>!unB(m)&&!unC(m);
   const cats=(em?[em]:upto).filter(m=>!S.edone||done(m)),inP=m=>cats.includes(m);
   const A=l=>!l.cashOnly&&l.am,C=l=>!l.accOnly&&l.cm,isOp=l=>l.k==='op'||l.k==='cardp';
   const bk=(f,key)=>{const o={};for(const l of all)if(f(l)&&l[key])o[l[key]]=(o[l[key]]||0)+l.amt;return o};
+  const srcOK=l=>S.esrc==='bank'?l.k!=='cardp':S.esrc==='card'?l.k==='cardp':true,bkS=(f,key)=>bk(l=>f(l)&&srcOK(l),key),both=!S.esrc||S.esrc==='all';
   const oaO=bk(l=>A(l)&&isOp(l),'am'),oaP=bk(l=>A(l)&&l.k==='pay','am'),ocO=bk(l=>C(l)&&isOp(l),'cm'),ocP=bk(l=>C(l)&&l.k==='pay','cm');
   const ocT=bk(l=>C(l)&&l.k==='stat'&&l.cat==='TDS Payment','cm'),ocF=bk(l=>C(l)&&l.k==='stat'&&l.cat==='PF / ESI Payment','cm');
   const nC=bk(l=>C(l)&&l.k==='non','cm'),nI=bk(l=>C(l)&&l.int,'cm');
   // which payroll month(s) the salary paid in a month belongs to
   const pfor={};for(const l of all)if(l.k==='pay'&&l.cm&&l.pm)(pfor[l.cm]=pfor[l.cm]||new Set()).add(l.pm);
   const payFor=m=>pfor[m]?[...pfor[m]].sort().map(x=>mm(x)).join(' + ')+' payroll':'';
+  const oaOs=bkS(l=>A(l)&&isOp(l),'am'),oaPs=bkS(l=>A(l)&&l.k==='pay','am'),ocOs=bkS(l=>C(l)&&isOp(l),'cm'),ocPs=bkS(l=>C(l)&&l.k==='pay','cm'),ocTs=bkS(l=>C(l)&&l.k==='stat'&&l.cat==='TDS Payment','cm'),ocFs=bkS(l=>C(l)&&l.k==='stat'&&l.cat==='PF / ESI Payment','cm'),nCs=bkS(l=>C(l)&&l.k==='non','cm'),nIs=bkS(l=>C(l)&&l.int,'cm');
   const g=(o,m)=>o[m]||0,tt=o=>sum(cats,m=>g(o,m));
   const accS=cats.map(m=>nonS?g(nC,m):g(oaO,m)+g(oaP,m)),cashS=cats.map(m=>nonS?g(nC,m):g(ocO,m)+g(ocP,m)+g(ocT,m)+g(ocF,m));
   const aT=sum(accS,x=>x),cT=sum(cashS,x=>x),tot=acc?aT:cT;
@@ -459,7 +461,7 @@ function expenses(){
   const totF=m=>nonS?g(nC,m):acc?g(oaO,m)+g(oaP,m):g(ocO,m)+g(ocP,m)+g(ocT,m)+g(ocF,m);
   // scope lines in the period, for the breakdown tables and "where it went"
   const inScope=l=>nonS?l.k==='non':(acc?(isOp(l)||l.k==='pay'):(isOp(l)||l.k==='pay'||l.k==='stat')),mkey=l=>acc?l.am:l.cm;
-  const cur=all.filter(l=>inScope(l)&&(acc?A(l):C(l))&&inP(mkey(l)));
+  const cur=all.filter(l=>inScope(l)&&srcOK(l)&&(acc?A(l):C(l))&&inP(mkey(l)));
   const depts=grpN(cur,l=>l.dept,l=>l.amt),bus=grpN(cur,l=>l.bu,l=>l.amt),catg=grpN(cur,l=>l.cat,l=>l.amt);
   const unBn=sum(cats,unB),unCn=sum(cats,unC),period=em?ml(em):(S.eq?`${S.eq} · ${fyLabel(fy)}`:fyLabel(fy)),scopeL=nonS?'Non-operating expense':'Operating expense';
   const nM=cats.filter((m,i)=>(acc?accS:cashS)[i]).length||1;
@@ -469,15 +471,15 @@ function expenses(){
   let th,tr,gx='';
   if(isMonthTab){
     if(nonS){th=['Month','Mapping','Non-operating expense','of which internal transfers'];
-      tr=cats.map(m=>[`<span style="white-space:nowrap">${ml(m)}</span>`,mstat(m),`<b>${W(g(nC,m))}</b>`,W(g(nI,m))]);if(tr.length)tr.push(['<b>Total</b>','',`<b>${W(tt(nC))}</b>`,W(tt(nI))])}
+      tr=cats.map(m=>[`<span style="white-space:nowrap">${ml(m)}</span>`,mstat(m),`<b>${W(g(nCs,m))}</b>`,W(g(nIs,m))]);if(tr.length)tr.push(['<b>Total</b>','',`<b>${W(tt(nCs))}</b>`,W(tt(nIs))])}
     else{th=['Month','Mapping','Operating','Payroll CTC','Total','Operating','Net salary','TDS','PF','Total','Accrual − cash'];
-      const row=m=>{const a=g(oaO,m)+g(oaP,m),c=g(ocO,m)+g(ocP,m)+g(ocT,m)+g(ocF,m),pf=payFor(m);return [`<span style="white-space:nowrap">${ml(m)}</span>`,mstat(m),W(g(oaO,m)),W(g(oaP,m)),`<b>${W(a)}</b>`,W(g(ocO,m)),`${W(g(ocP,m))}${pf?`<small>${pf}</small>`:''}`,W(g(ocT,m)),W(g(ocF,m)),`<b>${W(c)}</b>`,`<span class="${a-c>0?'neg':''}">${W(a-c)}</span>`]};
-      tr=cats.map(row);if(tr.length)tr.push(['<b>Total</b>','',W(tt(oaO)),W(tt(oaP)),`<b>${W(tt(oaO)+tt(oaP))}</b>`,W(tt(ocO)),W(tt(ocP)),W(tt(ocT)),W(tt(ocF)),`<b>${W(cT)}</b>`,W(aT-cT)])}}
-  else if(S.etab==='gst'){const gl=cur.filter(l=>(+l.sgst||0)>0),gT=sum(gl,l=>l.sgst),m={};gl.forEach(l=>{const k=l.dept+'|'+l.cat;(m[k]=m[k]||{d:l.dept,cat:l.cat,g:0,a:0}).g+=+l.sgst;m[k].a+=l.amt});
+      const row=m=>{const a=g(oaOs,m)+g(oaPs,m),c=g(ocOs,m)+g(ocPs,m)+g(ocTs,m)+g(ocFs,m),pf=payFor(m);return [`<span style="white-space:nowrap">${ml(m)}</span>`,mstat(m),W(g(oaOs,m)),W(g(oaPs,m)),`<b>${W(a)}</b>`,W(g(ocOs,m)),`${W(g(ocPs,m))}${pf?`<small>${pf}</small>`:''}`,W(g(ocTs,m)),W(g(ocFs,m)),`<b>${W(c)}</b>`,`<span class="${a-c>0?'neg':''}">${W(a-c)}</span>`]};
+      tr=cats.map(row);if(tr.length)tr.push(['<b>Total</b>','',W(tt(oaOs)),W(tt(oaPs)),`<b>${W(tt(oaOs)+tt(oaPs))}</b>`,W(tt(ocOs)),W(tt(ocPs)),W(tt(ocTs)),W(tt(ocFs)),`<b>${W(cT)}</b>`,W(aT-cT)])}}
+  else if(S.etab==='gst'){const gl=cur.filter(l=>(+l.sgst||0)>0),gT=sum(gl,l=>l.sgst),m={};gl.forEach(l=>{const k=l.dept+'|'+l.cat;(m[k]=m[k]||{d:l.dept,cat:l.cat,g:0,a:0,pb:0,pc:0}).g+=+l.sgst;m[k].a+=l.amt;m[k][l.k==='cardp'?'pc':'pb']+=l.amt+(+l.sgst||0)});
     gx=`<div class="note6">GST inside payments is booked once, to ${GST_DEPT}. ${gl.length} payment${gl.length===1?'':'s'} carried GST in this period: ${W(gT)} in total.</div>`;
-    th=['Department','Category','Base (excl. GST)','GST','Total paid','Share of GST'];tr=Object.values(m).sort((x,y)=>y.g-x.g).map(r=>[esc(r.d),esc(r.cat),W(r.a),W(r.g),W(r.a+r.g),pct(r.g/(gT||1))]);if(tr.length)tr.push(['<b>Total</b>','',W(sum(gl,l=>l.amt)),`<b>${W(gT)}</b>`,W(sum(gl,l=>l.amt)+gT),'100%'])}
-  else{const key=S.etab;th=[{dept:'Department',cat:'Category',bu:'Vertical'}[key],'Amount','Share','GST (incl.)',...(key==='bu'?[]:BUS.map(x=>x.split(' ')[0]))];
-    tr=grpN(cur,l=>l[key],l=>l.amt).map(([k,v])=>{const r=[esc(k),W(v),pct(v/(tot||1)),W(sum(cur.filter(l=>l[key]===k),l=>l.sgst||0))||'—'];if(key!=='bu')BUS.forEach(bu=>r.push(W(sum(cur.filter(l=>l[key]===k&&l.bu===bu),l=>l.amt))||'—'));return r})}
+    th=['Department','Category','Base (excl. GST)','GST','Total paid',...(both?['From bank','From card']:[]),'Share of GST'];tr=Object.values(m).sort((x,y)=>y.g-x.g).map(r=>[esc(r.d),esc(r.cat),W(r.a),W(r.g),W(r.a+r.g),...(both?[r.pb?W(r.pb):'—',r.pc?W(r.pc):'—']:[]),pct(r.g/(gT||1))]);if(tr.length)tr.push(['<b>Total</b>','',W(sum(gl,l=>l.amt)),`<b>${W(gT)}</b>`,W(sum(gl,l=>l.amt)+gT),...(both?[W(sum(gl.filter(l=>l.k!=='cardp'),l=>l.amt+(+l.sgst||0))),W(sum(gl.filter(l=>l.k==='cardp'),l=>l.amt+(+l.sgst||0)))]:[]),'100%'])}
+  else{const key=S.etab;th=[{dept:'Department',cat:'Category',bu:'Vertical'}[key],'Amount',...(both?['From bank','From card']:[]),'Share','GST (incl.)',...(key==='bu'?[]:BUS.map(x=>x.split(' ')[0]))];
+    tr=grpN(cur,l=>l[key],l=>l.amt).map(([k,v])=>{const kl=cur.filter(l=>l[key]===k),r=[esc(k),W(v),...(both?[(x=>x?W(x):'—')(sum(kl.filter(l=>l.k!=='cardp'),l=>l.amt)),(x=>x?W(x):'—')(sum(kl.filter(l=>l.k==='cardp'),l=>l.amt))]:[]),pct(v/((both?tot:sum(cur,l=>l.amt))||1)),W(sum(cur.filter(l=>l[key]===k),l=>l.sgst||0))||'—'];if(key!=='bu')BUS.forEach(bu=>r.push(W(sum(cur.filter(l=>l[key]===k&&l.bu===bu),l=>l.amt))||'—'));return r})}
   const nTxt=isMonthTab?2:1;
   const thead=isMonthTab&&!nonS?`<tr class="gh6"><th rowspan="2">Month</th><th rowspan="2">Mapping</th><th colspan="3" class="gc6">Accrual</th><th colspan="5" class="gc6">Cash</th><th rowspan="2" class="num">Accrual − cash</th></tr><tr>${th.slice(2,10).map(h=>`<th class="num">${h}</th>`).join('')}</tr>`:`<tr>${th.map((h,i)=>`<th class="${i>=nTxt?'num':''}">${h}</th>`).join('')}</tr>`;
   const lack=cats.filter(m=>!done(m));
@@ -490,7 +492,7 @@ function expenses(){
     const nb=r.filter(p=>p.bank),notes=[...new Set([...nb.map(p=>(ALLOC[p.bank]&&ALLOC[p.bank].note)||''),...r.map(p=>p.rem||'')].map(x=>String(x).trim()).filter(x=>x&&x!=='x'))];
     return {m,n:new Set(r.map(p=>p.sid)).size,gross,erpf:f('erpf'),ctc:sum(r,ctcOf),srcCtc,oded:f('oded'),tds:f('tds'),ret:f('ret'),epf:f('epf'),pt:f('pt'),lwf:f('lwf'),oc:f('oc'),hold:f('hold'),adv:f('adv'),rel:f('rel'),net:calc,calc,paid:sum(r,payPaid),lk:nb.length,cnt:r.length,dates:[...new Set(nb.map(p=>BANK[p.bank-1].d))].sort(),notes}};
   const PR=pms.map(pRow),PT=f=>sum(PR,f),pp=(a,b)=>b?pct(a/b):'—';
-  const payHtml=nonS?'':`<div class="sec6"><div class="sec6h"><h2>Payroll</h2></div>
+  const payHtml=nonS||S.esrc==='card'?'':`<div class="sec6"><div class="sec6h"><h2>Payroll</h2></div>
     <div class="tw xpw"><table class="tb6 wide"><thead><tr class="gh6"><th rowspan="2" class="stk">Payroll month</th><th rowspan="2" class="num">People</th><th colspan="3" class="gc6">Earnings</th><th colspan="11" class="gc6">Deductions</th><th rowspan="2" class="num">Retention release</th><th rowspan="2" class="num">Net payable</th><th colspan="5" class="gc6">Bank payment</th><th colspan="3" class="gc6">Statutory payments</th></tr>
     <tr><th class="num">Gross pay</th><th class="num">Employer PF</th><th class="num">Employer CTC</th><th class="num">Other deductions</th><th class="num">TDS %</th><th class="num">TDS amount</th><th class="num">Retention %</th><th class="num">Retention amount</th><th class="num">Employee PF</th><th class="num">Professional tax</th><th class="num">Welfare / LWF</th><th class="num">Other compliance</th><th class="num">Retention benefit hold</th><th class="num">Advance recovery</th><th>Released in</th><th class="num">Net matched to bank</th><th class="num">Still to pay</th><th>Bank mapping</th><th>Note from Banking</th><th class="num">TDS paid</th><th class="num">PF due</th><th class="num">PF paid</th></tr></thead><tbody>
     ${PR.map(x=>{const t=sp(tdsL,x.m),f=sp(pfL,x.m),bal=Math.round((x.net-x.paid)*100)/100,bad=Math.abs(x.calc-x.net)>1,inm=y=>y.cm?`<small>paid in ${mm(y.cm)}</small>`:'';
@@ -527,7 +529,7 @@ function expenses(){
     ${V6.chart(cats.map(mm),{n:'Non-operating expense',c:'#2B4BB8',v:cashS},null,null)}</div>`:`<div class="sec6"><div class="sec6h"><h2>Accrual vs cash</h2></div>
     <div class="sec6r">${V6.legend([{n:'Accrual',c:'#2B4BB8',v:W(aT)},{n:'Cash paid',c:'#B8BEC9',v:W(cT)},{n:'Gap',c:'#F59E0B',v:`${aT-cT>=0?'+':'−'}${W(Math.abs(aT-cT))}`}])}</div>
     ${V6.chart(cats.map(mm),{n:'Accrual',c:'#2B4BB8',v:accS},{n:'Cash paid',c:'#B8BEC9',v:cashS},null)}</div>`}
-  <div class="sec6" id="tables"><div class="sec6h"><h2>Breakdown</h2><div class="sec6t">${tabs('etab',[['month','Month'],['dept','Department'],['cat','Category'],['bu','Vertical'],['gst','GST']])}</div></div>
+  <div class="sec6" id="tables"><div class="sec6h"><h2>Breakdown</h2><div class="sec6t">${tabs('esrc',[['all','All'],['bank','From bank'],['card','From card']])}${tabs('etab',[['month','Month'],['dept','Department'],['cat','Category'],['bu','Vertical'],['gst','GST']])}</div></div>
     ${mapNote}${gx}<div class="tw"><table class="tb6"><thead>${thead}</thead><tbody>${tr.map(r=>`<tr>${r.map((c,i)=>`<td class="${i>=nTxt?'num':''}">${i?c:`<b>${c}</b>`}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${th.length}" class="muted">Nothing mapped in this period yet.</td></tr>`}</tbody></table></div></div>
   ${payHtml}`,
   V6.side({title:'Where it went',tabs:V6.seg([['dept','Department'],['bu','Vertical'],['cat','Category']],'eside',side),
