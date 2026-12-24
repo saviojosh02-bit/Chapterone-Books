@@ -135,7 +135,7 @@ function rawLines(){const out=[];
   // payroll accrual comes from the register itself (cost of the month = gross pay)
   for(const p of PAY)if(p.fy==='FY26-27'&&!p.nc&&p.gross)for(const l of p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:p.m,cm:null,amt:p.gross*(+l.pct||0)/100,accOnly:1});
   // card purchases: accrual in their accrual month, cash when the bank paid the bill
-  for(const c of CARD){if(isMeta(c))continue;const amt=c.dr-c.cr,pb=c.paid?BANK[c.paid-1]:null;if(c.bu===POOL){if(pSplitOk(c)){for(const l of c.split)out.push({k:'cardp',bu:l.bu,dept:l.dept,cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt:amt*(+l.pct)/100,gst:(+c.gst||0)*(+l.pct)/100,note:c.note||'',v:vendC(c)})}else out.push({k:'cardp',bu:'Unassigned',dept:'Pool not split',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)});continue}out.push({k:'cardp',bu:c.bu||'Unassigned',dept:c.dept||'Not mapped',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)})}
+  for(const c of CARD){if(isMeta(c))continue;const amt=c.dr-c.cr,pb=c.paid?BANK[c.paid-1]:null,cp=cardParts(c),pc=o=>{if(!cp){out.push(o);return}out.push({...o,cm:null,accOnly:1});for(const q of cp)out.push({...o,am:null,cm:q.cm,amt:o.amt*q.f,gst:(o.gst||0)*q.f,cashOnly:1})};if(c.bu===POOL){if(pSplitOk(c)){for(const l of c.split)pc({k:'cardp',bu:l.bu,dept:l.dept,cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt:amt*(+l.pct)/100,gst:(+c.gst||0)*(+l.pct)/100,note:c.note||'',v:vendC(c)})}else pc({k:'cardp',bu:'Unassigned',dept:'Pool not split',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)});continue}pc({k:'cardp',bu:c.bu||'Unassigned',dept:c.dept||'Not mapped',cat:c.cat||'Not mapped',am:c.am,cm:pb?mo(pb.d):null,amt,gst:+c.gst||0,note:c.note||'',v:vendC(c)})}
   // Facebook wallet: Meta Advertising top-ups are not expenses themselves. Accrual = Meta's spend of the month (GST included) split by vertical and department;
   // cash = the month's top-ups split in the same proportions.
   const FD=metaFund(),MM=Object.fromEntries(META.map(r=>[r.m,r]));
@@ -864,6 +864,8 @@ const gName=g=>g.replace('YESBANK-','').replace(/([A-Z]{3})(\d{4})/,(_,a,b)=>a[0
 const stmTotal=g=>r2(sum(CARD.filter(c=>c.grp===g),c=>c.dr-c.cr));
 const stmStart=g=>CARD.filter(c=>c.grp===g).reduce((m,c)=>!m||c.d<m?c.d:m,'');
 const stmPaid=(g,L=SL)=>r2(sum(L.filter(x=>x.grp===g),x=>+x.amt||0));
+// a statement paid in parts: each card transaction is paid in cash in proportion to each bank payment (by that payment's month)
+const cardParts=c=>{const ls=SL.filter(x=>x.grp===c.grp&&BANK[x.bank-1]);if(!ls.length)return null;const T=stmTotal(c.grp),P=stmPaid(c.grp),den=Math.abs(T-P)<=TOL?P:T;return ls.map(x=>({cm:mo(BANK[x.bank-1].d),f:(+x.amt||0)/(den||1)}))};
 const adjOf=g=>r2(sum(Object.values(ALLOC).filter(a=>a.cls==='card'&&a.adj&&!a.stm&&(a.cards||[]).some(i=>CARDX[i]&&CARDX[i].grp===g)),a=>+a.adj||0));
 const cardPays=()=>BANK.filter(b=>b.wd&&(isCardPay(b)||(ALLOC[b.id]&&ALLOC[b.id].cls==='card')));
 function slApply(){
@@ -872,35 +874,36 @@ function slApply(){
     ALLOC[id]={cls:'card',cards:CARD.filter(c=>st.some(x=>x.grp===c.grp)).map(c=>c.id),stm:st.map(x=>({grp:x.grp,amt:+x.amt})),note:'Reconciled at statement level'}}
   for(const g of GRPS){const ls=SL.filter(x=>x.grp===g);if(ls.length&&Math.abs(stmTotal(g)-stmPaid(g))<=TOL){const lastB=ls.map(x=>x.bank).sort((a,b)=>BANK[a-1].d.localeCompare(BANK[b-1].d)||a-b).pop();CARD.filter(c=>c.grp===g).forEach(c=>c.paid=lastB)}}
 }
-function slAuto(){const out=[],bal=Object.fromEntries(GRPS.map(g=>[g,stmTotal(g)]));
-  const pays=cardPays().filter(b=>!(ALLOC[b.id]&&ALLOC[b.id].cls==='card'&&!ALLOC[b.id].stm)).sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id);
+function slAuto(conv={}){const out=[],bal=Object.fromEntries(GRPS.map(g=>[g,stmTotal(g)]));
+  const pays=cardPays().filter(b=>conv[b.id]||!(ALLOC[b.id]&&ALLOC[b.id].cls==='card'&&!ALLOC[b.id].stm)).sort((a,b)=>a.d.localeCompare(b.d)||a.id-b.id);
   for(const b of pays){let left=b.wd;for(const g of GRPS){if(left<=TOL)break;if(bal[g]<=TOL||stmStart(g)>b.d)continue;const a=r2(Math.min(left,bal[g]));out.push({bank:b.id,grp:g,amt:a});bal[g]=r2(bal[g]-a);left=r2(left-a)}}
   return out}
-function reconDrawer(focus){let L=SL.map(x=>({...x}));
+function reconDrawer(focus){let L=SL.map(x=>({...x})),conv={};
   openDrawer('Reconcile card statements with bank payments','Link each Federal Bank card payment to the YES Bank statement(s) it settles. One payment can cover several statements, and one statement can be paid in parts.',()=>{const D=$('drawer');
     function draw(){const pays=cardPays().sort((a,b)=>a.d.localeCompare(b.d)),T=sum(GRPS,stmTotal),P=sum(pays,b=>b.wd),Lk=sum(L,x=>+x.amt||0);
       const st=g=>{const t=stmTotal(g),p=stmPaid(g,L),d=r2(t-p);return Math.abs(d)<=TOL&&p?['ok',Math.abs(d)>=0.01?`Paid · ₹${Math.abs(d).toFixed(2)} rounding`:'Paid']:p?['wait','Part paid']:['un','Open']};
       $('dbody').innerHTML=`<div class="facts"><div><span>Card statements total</span><b>${W2(T)}</b></div><div><span>Bank card payments</span><b>${W2(P)}</b></div><div><span>Linked</span><b>${W2(Lk)}</b></div><div><span>Card total not yet linked</span><b class="${T-Lk>TOL?'bad-b':'ok-b'}">${W2(T-Lk)}</b></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-rauto>✦ Auto-match by date and amount</button><button class="btn ghost sm" type="button" data-rclear>Clear all links</button><span class="small muted">Auto-match settles the oldest open statement first. You can change any amount or add a split before saving.</span></div>
       <div class="lbl">Bank payments for the card (${pays.length})</div>
-      ${pays.map(b=>{const ls=L.map((x,i)=>({...x,i})).filter(x=>x.bank===b.id),used=r2(sum(ls,x=>+x.amt||0)),left=r2(b.wd-used),tx=ALLOC[b.id]&&ALLOC[b.id].cls==='card'&&!ALLOC[b.id].stm;
+      ${pays.map(b=>{const ls=L.map((x,i)=>({...x,i})).filter(x=>x.bank===b.id),used=r2(sum(ls,x=>+x.amt||0)),left=r2(b.wd-used),tx=ALLOC[b.id]&&ALLOC[b.id].cls==='card'&&!ALLOC[b.id].stm&&!conv[b.id];
         return `<div class="rc-pay${focus===b.id?' on':''}"><div class="rc-ph"><div><b>${fd(b.d)} ${b.d.slice(0,4)} · ${W2(b.wd)}</b><small>${esc(b.p)}</small></div><span class="pill ${tx?'':Math.abs(left)<=TOL&&ls.length?'ok':ls.length?'wait':'un'}">${tx?'Linked transaction by transaction':ls.length?(Math.abs(left)<=TOL?'Fully allocated':left>0?`${W2(left)} unallocated`:`${W2(-left)} over`):'Not linked'}</span></div>
-          ${tx?'<div class="small muted" style="margin-top:6px">Already mapped from Banking by ticking card transactions. Clear that mapping there to reconcile it here instead.</div>':`<table class="lines" style="margin-top:8px"><tbody>${ls.map(x=>`<tr><td style="width:46%"><select data-rg="${x.i}">${GRPS.map(g=>`<option value="${g}"${g===x.grp?' selected':''}>${gName(g)} statement · ${W2(stmTotal(g))}</option>`).join('')}</select></td><td style="width:30%"><input class="amt" inputmode="decimal" data-ra="${x.i}" value="${x.amt}"></td><td class="small muted">${(()=>{const d=r2(stmTotal(x.grp)-stmPaid(x.grp,L));return Math.abs(d)<=TOL?'statement settled':`${W2(d)} still due`})()}</td><td><button class="rem" type="button" data-rx="${x.i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table>
+          ${tx?`<div class="small muted" style="margin-top:6px">Mapped from Banking by ticking card transactions. If this pays only part of a statement, reconcile it at statement level instead. The transactions keep their department and category.</div><button class="btn sm ghost" type="button" data-rconv="${b.id}" style="margin-top:6px">⇄ Reconcile this payment at statement level</button>`:`<table class="lines" style="margin-top:8px"><tbody>${ls.map(x=>`<tr><td style="width:46%"><select data-rg="${x.i}">${GRPS.map(g=>`<option value="${g}"${g===x.grp?' selected':''}>${gName(g)} statement · ${W2(stmTotal(g))}</option>`).join('')}</select></td><td style="width:30%"><input class="amt" inputmode="decimal" data-ra="${x.i}" value="${x.amt}"></td><td class="small muted">${(()=>{const d=r2(stmTotal(x.grp)-stmPaid(x.grp,L));return Math.abs(d)<=TOL?'statement settled':`${W2(d)} still due`})()}</td><td><button class="rem" type="button" data-rx="${x.i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table>
           <button class="btn sm ghost" type="button" data-radd="${b.id}" style="margin-top:6px">＋ ${ls.length?'Split to another statement':'Link to a statement'}</button>`}</div>`}).join('')}
       <div class="lbl">Statements</div>
       <div class="tw"><table class="bp-tx"><thead><tr><th>Statement</th><th class="num">Card total</th><th class="num">Linked from bank</th><th class="num">Difference</th><th>Paid by</th><th>Status</th></tr></thead><tbody>
       ${GRPS.map(g=>{const s=st(g),ls=L.filter(x=>x.grp===g);return `<tr><td><b style="font-weight:600">${gName(g)}</b></td><td class="num">${W2(stmTotal(g))}</td><td class="num">${W2(stmPaid(g,L))}</td><td class="num">${W2(r2(stmTotal(g)-stmPaid(g,L)))}</td><td class="small">${ls.map(x=>`${fd(BANK[x.bank-1].d)} · ${W2(+x.amt)}`).join('<br>')||'—'}</td><td><span class="pill ${s[0]}">${s[1]}</span></td></tr>`}).join('')}</tbody></table></div>`;
       const over=pays.some(b=>sum(L.filter(x=>x.bank===b.id),x=>+x.amt||0)>b.wd+TOL),bad=L.some(x=>!(+x.amt>0));
-      $('dfoot').innerHTML=`<button class="btn" type="button" data-rsave ${over||bad?'disabled':''}>Save links</button><button class="btn ghost" type="button" data-close>Cancel</button><span class="small ${over||bad?'bad-b':'muted'}">${over?'A payment is allocated more than its amount.':bad?'Every split needs an amount.':'Card transactions in a settled statement show as paid on the date of the last bank payment.'}</span>`}
+      $('dfoot').innerHTML=`<button class="btn" type="button" data-rsave ${over||bad?'disabled':''}>Save links</button><button class="btn ghost" type="button" data-close>Cancel</button><span class="small ${over||bad?'bad-b':'muted'}">${over?'A payment is allocated more than its amount.':bad?'Every split needs an amount.':'Cash is counted in the month of each bank payment, in proportion to the amount linked to the statement.'}</span>`}
     draw();
     D.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
       if('close' in d)return closeDrawer();
-      if('rauto' in d){L=slAuto();draw();toast('Matched by date and amount. Review, then save.')}
+      if('rauto' in d){L=slAuto(conv);draw();toast('Matched by date and amount. Review, then save.')}
+      else if(d.rconv){const cid=+d.rconv,ca=ALLOC[cid],c0=ca&&(ca.cards||[]).map(i=>CARDX[i]).find(Boolean);conv[cid]=1;if(c0)L.push({bank:cid,grp:c0.grp,amt:r2(BANK[cid-1].wd)});draw()}
       else if('rclear' in d){L=[];draw()}
       else if(d.radd){const id=+d.radd,b=BANK[id-1],used=sum(L.filter(x=>x.bank===id),x=>+x.amt||0),g=GRPS.find(g=>stmTotal(g)-stmPaid(g,L)>TOL&&stmStart(g)<=b.d)||GRPS[GRPS.length-1];
         L.push({bank:id,grp:g,amt:r2(Math.max(0,Math.min(b.wd-used,stmTotal(g)-stmPaid(g,L))))});draw()}
       else if(d.rx!=null&&d.rx!==''){L.splice(+d.rx,1);draw()}
-      else if('rsave' in d){SL.length=0;L.forEach(x=>SL.push({bank:x.bank,grp:x.grp,amt:r2(+x.amt)}));slApply();closeDrawer();render();toast('Statement links saved')}};
+      else if('rsave' in d){for(const k of Object.keys(conv)){for(const c of CARD)if(c.paid===+k)c.paid=null;if(ALLOC[k]&&!ALLOC[k].stm)delete ALLOC[k]}SL.length=0;L.forEach(x=>SL.push({bank:x.bank,grp:x.grp,amt:r2(+x.amt)}));slApply();closeDrawer();render();toast('Statement links saved')}};
     D.oninput=e=>{const t=e.target;if(t.dataset.ra!=null&&t.dataset.ra!==''){L[+t.dataset.ra].amt=t.value.replace(/[₹,\s]/g,'')}};
     D.onchange=e=>{const t=e.target;if(t.dataset.rg!=null&&t.dataset.rg!==''){L[+t.dataset.rg].grp=t.value;draw()}else if(t.dataset.ra!=null&&t.dataset.ra!==''){draw()}};
   })}
