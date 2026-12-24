@@ -128,7 +128,7 @@ function rawLines(){const out=[];
     if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:p.net,t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
       for(const l of (a.xl||[]))out.push({k:a.xk==='non'?'non':'op',bu:l.bu,dept:l.dept,cat:l.cat,am:l.am,cm,amt:+l.amt||0});
       if(!ps.length)out.push({k:'pay',bu:'Unassigned',dept:'Payroll (not linked)',cat:'Payroll',am:null,cm,amt:paidAmt,cashOnly:1});
-      for(const p of ps)for(const l of p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:null,cm,pm:p.m,amt:paidAmt*wt(p)/t*(+l.pct||0)/100,cashOnly:1})}
+      for(const p of ps)for(const l of (a.psplit&&a.psplit[p.id])||p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:null,cm,pm:p.m,amt:paidAmt*wt(p)/t*(+l.pct||0)/100,cashOnly:1})}
     if(a.cls==='adv'||a.advx)out.push({k:'adv',bu:EMP[a.sid||a.advx.sid]?.bu||'Unassigned',dept:'Salary advance',cat:'Salary advance',am:null,cm,amt:a.cls==='adv'?b.wd:a.advx.amt,cashOnly:1});
   }
   // payroll accrual comes from the register itself (cost of the month = gross pay)
@@ -265,7 +265,7 @@ function mapDrawer(id){
   if(cur&&cur.cls==='int')a.purpose=cur.purpose||'';
   if(cur&&cur.cls==='pay'){a.xk=cur.advx?'adv':(cur.xl&&cur.xl.length?cur.xk||'op':'');a.xl=cur.xl?JSON.parse(JSON.stringify(cur.xl)):null}
   if(!a.lines||!a.lines.length)a.lines=[{bu:'Chapterone Academy',dept:'',cat:'',am:mo(b.d),amt:b.wd}];a.pay=a.pay||[];a.cards=a.cards||[];
-  const cedit={};for(const i of a.cards)cedit[i]={...CARDX[i]};const psplit={},spOpen={};const gsp=pid=>psplit[pid]=psplit[pid]||PAYX[pid].split.map(l=>({...l}));
+  const cedit={};for(const i of a.cards)cedit[i]={...CARDX[i]};const psplit={},spOpen={};if(cur&&cur.psplit)for(const [k,v] of Object.entries(cur.psplit))if(PAYX[k])psplit[k]=v.map(l=>({...l}));const gsp=pid=>psplit[pid]=psplit[pid]||PAYX[pid].split.map(l=>({...l}));
   let pq='',grpSel=a.cards.length?CARDX[a.cards[0]].grp:null;
   const freeCard=c=>!c.paid||c.paid===id;
   const appOf=i=>+a.pamt[i]||0,appTot=()=>r2(sum(a.pay,appOf)),addPay=i=>{const p=PAYX[i],bal=payBal(p,id),rem=r2(b.wd-appTot());a.pamt[i]=r2(Math.max(0,Math.min(bal,rem>=1?rem:bal)));a.pay.push(i)};
@@ -294,7 +294,7 @@ function mapDrawer(id){
     if(a.cls==='pay'){const linked=a.pay.map(i=>PAYX[i]),tot=appTot(),diff=r2(b.wd-tot),xamt=extraAmt(),pe=payeeOf(b),q=pq.trim().toLowerCase();
       const cand=payCands(q).slice(0,8);
       body+=`<div class="lbl">Which payslips does this pay?</div>
-      ${linked.map(p=>{const sp=psplit[p.id]||p.split;return `<div class="match on" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="pill pay">${p.sid}</span><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b> · ${ml(p.m)} payroll<br><span class="small muted">${spTxt(sp)}</span><br><span class="small" style="color:${r2(payBal(p,id)-appOf(p.id))>=1?'#B45309':'#0E7C3A'}">Payslip ${W2(p.net)} · paid before ${W2(payApp(p,id))} · ${r2(payBal(p,id)-appOf(p.id))>=1?'balance still to pay '+W2(payBal(p,id)-appOf(p.id)):'fully paid with this payment'}</span></span><span style="text-align:right"><span class="small muted">this payment</span><br><input class="amt" style="width:120px" inputmode="decimal" data-pamt="${p.id}" value="${a.pamt[p.id]??''}"></span><button type="button" class="btn sm ghost" data-spopen="${p.id}">${spOpen[p.id]?'Done':'Split by department'}</button><button type="button" class="rem" data-unpay="${p.id}" aria-label="Remove payslip">×</button></div>${spOpen[p.id]?spEditor(p.id,sp,p.gross):''}</div>`}).join('')}
+      ${linked.map(p=>{const sp=psplit[p.id]||p.split;return `<div class="match on" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="pill pay">${p.sid}</span><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b> · ${ml(p.m)} payroll<br><span class="small muted">${spTxt(sp)}</span><br><span class="small" style="color:${r2(payBal(p,id)-appOf(p.id))>=1?'#B45309':'#0E7C3A'}">Payslip ${W2(p.net)} · paid before ${W2(payApp(p,id))} · ${r2(payBal(p,id)-appOf(p.id))>=1?'balance still to pay '+W2(payBal(p,id)-appOf(p.id)):'fully paid with this payment'}</span></span><span style="text-align:right"><span class="small muted">this payment</span><br><input class="amt" style="width:120px" inputmode="decimal" data-pamt="${p.id}" value="${a.pamt[p.id]??''}"></span><button type="button" class="btn sm ghost" data-spopen="${p.id}">${spOpen[p.id]?'Done':'Split this payment by department'}</button><button type="button" class="rem" data-unpay="${p.id}" aria-label="Remove payslip">×</button></div>${spOpen[p.id]?spEditor(p.id,sp,appOf(p.id)||p.net):''}</div>`}).join('')}
       <input class="srch" id="pq" placeholder="Search employee name or staff ID" value="${esc(pq)}">
       <div class="small muted" style="margin-top:6px">${q?'Payslips matching your search:':pe?`Payslips in the payroll register for “${esc(pe)}” (the name on the bank line):`:'Search by employee name'}</div>
       ${cand.map(p=>{const pa=payApp(p,id);return `<button type="button" class="match" data-pay="${p.id}"><span class="pill">${p.sid}</span><span style="flex:1">${esc(p.name)} · ${ml(p.m)} payroll${pa>=1?` · part paid ${W2(pa)} already`:''}</span><b>${W2(payBal(p,id))}</b>${pa>=1?'<span class="small muted" style="margin-left:6px">balance</span>':''}</button>`}).join('')}
@@ -331,7 +331,7 @@ function mapDrawer(id){
     if(cur){for(const p of PAY)if(p.bank===id)p.bank=null;for(const c of CARD)if(c.paid===id)c.paid=null}
     const keep={cls:a.cls,note:a.note};
     if(LN(a.cls)){keep.lines=a.lines.map(l=>({...l,amt:+l.amt,gst:+l.gst||0}));if(a.cls==='int')keep.purpose=a.purpose||''}
-    if(a.cls==='pay'){for(const i of a.pay)if(psplit[i])PAYX[i].split=psplit[i].map(l=>({bu:l.bu,dept:l.dept,pct:+l.pct}));keep.pay=a.pay.slice();keep.pamt={};a.pay.forEach(i=>{keep.pamt[i]=appOf(i);PAYX[i].bank=id});const x=extraAmt();keep.advx=x&&a.xk==='adv'?{sid:PAYX[a.pay[0]].sid,amt:x}:null;if(x&&(a.xk==='op'||a.xk==='non')){keep.xk=a.xk;keep.xl=(a.xl||[]).map(l=>({...l,amt:+l.amt,gst:+l.gst||0}))}}
+    if(a.cls==='pay'){{const ps={};for(const i of a.pay)if(psplit[i]){const s=psplit[i].map(l=>({bu:l.bu,dept:l.dept,pct:+l.pct}));if(JSON.stringify(s)!==JSON.stringify(PAYX[i].split.map(l=>({bu:l.bu,dept:l.dept,pct:+l.pct}))))ps[i]=s}if(Object.keys(ps).length)keep.psplit=ps}keep.pay=a.pay.slice();keep.pamt={};a.pay.forEach(i=>{keep.pamt[i]=appOf(i);PAYX[i].bank=id});const x=extraAmt();keep.advx=x&&a.xk==='adv'?{sid:PAYX[a.pay[0]].sid,amt:x}:null;if(x&&(a.xk==='op'||a.xk==='non')){keep.xk=a.xk;keep.xl=(a.xl||[]).map(l=>({...l,amt:+l.amt,gst:+l.gst||0}))}}
     if(a.cls==='card'){keep.cards=a.cards.slice();{const sel=sum(a.cards.map(i=>CARDX[i]),c=>c.dr-c.cr),df=r2(b.wd-sel);keep.adj=Math.abs(df)>=0.005&&Math.abs(df)<TOL?df:0}for(const i of a.cards){Object.assign(CARDX[i],{bu:cedit[i].bu,dept:cedit[i].dept,cat:cedit[i].cat,am:cedit[i].am,note:cedit[i].note||'',gst:+String(cedit[i].gst||0).replace(/[₹,\s]/g,'')||0,paid:id})}}
     if(a.cls==='adv')keep.sid=a.sid;
     ALLOC[id]=keep}
@@ -524,12 +524,27 @@ function expenses(){S.esrc=S.esrc||'all';
     :[
       KT('Operating Expense',W(tt(ocO)),dl(m=>g(ocO,m))),
       KT('Payroll paid · net salary, TDS and PF'+sfx,W(tt(ocP)+tt(ocT)+tt(ocF)),dl(m=>g(ocP,m)+g(ocT,m)+g(ocF,m)))];
+  // ----- cash out of the bank (cash view): what Banking shows as withdrawn + charges deducted at source
+  const bkRows=BANK.filter(b=>b.wd&&!isHist(b)&&inP(mo(b.d))),bkW=sum(bkRows,b=>b.wd),unW=sum(bkRows.filter(b=>!ALLOC[b.id]),b=>b.wd);
+  const rzC=sum(all.filter(l=>l.v==='Razorpay'&&C(l)&&inP(l.cm)),l=>l.amt),opC=tt(ocO)+tt(ocP)+tt(ocT)+tt(ocF)-rzC,nonC=tt(nC),oth=Math.round((bkW-opC-nonC-unW)*100)/100;
+  const cashOut=nonS||acc?'':`<div class="sec6"><div class="sec6h"><h2>Total cash out · ${period}</h2></div>
+    <div class="tw"><table class="tb6"><tbody>
+    <tr><td>Withdrawn from the bank <small>all withdrawals in Banking for this period</small></td><td class="num"><b>${W(bkW)}</b></td></tr>
+    <tr><td style="padding-left:22px" class="muted">Mapped to operating expense, salary, TDS and PF</td><td class="num">${W(opC)}</td></tr>
+    <tr><td style="padding-left:22px" class="muted">Mapped to non-operating expense</td><td class="num">${W(nonC)}</td></tr>
+    <tr><td style="padding-left:22px" class="muted">Not mapped yet</td><td class="num"><span class="${unW?'neg':''}">${W(unW)}</span></td></tr>
+    ${Math.abs(oth)>1?`<tr><td style="padding-left:22px" class="muted">Other / difference</td><td class="num"><span class="neg">${W(oth)}</span></td></tr>`:''}
+    <tr><td>Deducted at source <small>Razorpay charges and GST, never a bank withdrawal</small></td><td class="num"><b>${W(rzC)}</b></td></tr>
+    <tr class="tot"><td><b>Total cash paid</b></td><td class="num"><b>${W(bkW+rzC)}</b></td></tr>
+    </tbody></table></div>
+    <div class="note6">Operating cash in the totals above is ${W(opC+rzC)}: the mapped bank payments plus the Razorpay charges.</div></div>`;
   const monthOptsE=[['','All months'],...upto.map(m=>[m,ml(m)])];
   const side=S.eside||'dept',sideRows=side==='bu'?bus:side==='cat'?catg:depts;
   return V6.shell(`
   ${V6.head('Expenses',`<span class="live6"><i></i>${UPD}</span>`,
     `${V6.seg([['op','Operating'],['non','Non-operating']],'scope',nonS?'non':'op')}${nonS?'':V6.seg([['accrual','Accrual'],['cash','Cash']],'basis',S.basis)}<div class="filters">${sel('e-fy','Financial year',FYS.map(f=>[f,fyLabel(f)]),fy,1)}${sel('e-q','Quarter',[['','All quarters'],['Q1','Q1 · Apr–Jun'],['Q2','Q2 · Jul–Sep'],['Q3','Q3 · Oct–Dec'],['Q4','Q4 · Jan–Mar']],S.eq||'',!!S.eq)}${sel('e-m','Month',monthOptsE,em,!!em)}</div>`)}
   <div class="xg6${nonS?' one':''}">${hero}${nonS?'':`<div class="xt6">${tiles.join('')}</div>`}</div>
+  ${cashOut}
   ${nonS?`<div class="sec6"><div class="sec6h"><h2>Non-operating expense by month</h2></div>
     <div class="sec6r">${V6.legend([{n:'Non-operating expense',c:'#2B4BB8',v:W(cT)}])}</div>
     ${V6.chart(cats.map(mm),{n:'Non-operating expense',c:'#2B4BB8',v:cashS},null,null)}</div>`:`<div class="sec6"><div class="sec6h"><h2>Accrual vs cash</h2></div>
