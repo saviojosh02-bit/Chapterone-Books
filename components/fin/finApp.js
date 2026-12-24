@@ -112,13 +112,17 @@ function bars(cats,series,H=260,Wd=1100){const L=62,R=10,T=10,B=26;let mx=1;seri
 
 // ---------- derived numbers shared by every module ----------
 const advGiven=sid=>sum(Object.entries(ALLOC).filter(([,a])=>a.cls==='adv'&&a.sid===sid),([id])=>BANK[id-1].wd)+sum(Object.values(ALLOC).filter(a=>a.advx&&a.advx.sid===sid),a=>a.advx.amt);
-const advRec=sid=>sum(PAY.filter(p=>p.sid===sid),p=>p.adv);
+// A salary advance is mapped to the payroll month(s) it is recovered from (ALLOC[bank].advm). Those payslips then owe that much less.
+let _am=null;
+const advMap=()=>{if(_am)return _am;_am={};for(const a of Object.values(ALLOC))if(a.cls==='adv'&&a.sid&&a.advm)for(const x of a.advm){const k=a.sid+'|'+x.m;_am[k]=(_am[k]||0)+(+x.amt||0)}return _am};
+const advAuto=p=>advMap()[p.sid+'|'+p.m]||0,advX=p=>p.net>0?Math.min(+p.net,Math.max(0,r2(advAuto(p)-(+p.adv||0)))):0,advE=p=>(+p.adv||0)+advX(p),netDue=p=>r2((p.net||0)-advX(p));
+const advRec=sid=>sum(PAY.filter(p=>p.sid===sid),advE);
 // A payslip can be paid in parts: each bank payment records how much of the payslip it settles (ALLOC[bank].pamt[payslip]).
 let _pm=null;
-const payMap=()=>{if(_pm)return _pm;_pm={};for(const [k,x] of Object.entries(ALLOC))if(x.cls==='pay')for(const i of x.pay){_pm[i]=(_pm[i]||0)+(x.pamt&&x.pamt[i]!=null?+x.pamt[i]:PAYX[i]?PAYX[i].net:0)}return _pm};
-const payApp=(p,except)=>{if(except===undefined)return r2(payMap()[p.id]||0);return r2(sum(Object.entries(ALLOC).filter(([k,x])=>x.cls==='pay'&&+k!==except&&x.pay.includes(p.id)),([,x])=>x.pamt&&x.pamt[p.id]!=null?+x.pamt[p.id]:p.net))};
-const payBal=(p,except)=>r2((p.net||0)-payApp(p,except));
-const payPaid=p=>Math.min(p.net||0,payApp(p));
+const payMap=()=>{if(_pm)return _pm;_pm={};for(const [k,x] of Object.entries(ALLOC))if(x.cls==='pay')for(const i of x.pay){_pm[i]=(_pm[i]||0)+(x.pamt&&x.pamt[i]!=null?+x.pamt[i]:PAYX[i]?netDue(PAYX[i]):0)}return _pm};
+const payApp=(p,except)=>{if(except===undefined)return r2(payMap()[p.id]||0);return r2(sum(Object.entries(ALLOC).filter(([k,x])=>x.cls==='pay'&&+k!==except&&x.pay.includes(p.id)),([,x])=>x.pamt&&x.pamt[p.id]!=null?+x.pamt[p.id]:netDue(p)))};
+const payBal=(p,except)=>r2(netDue(p)-payApp(p,except));
+const payPaid=p=>Math.min(netDue(p),payApp(p));
 // every expense line, with an accrual month and (if paid) a cash month
 // GST inside a payment is booked once, to Chapterone Academy · Finance & Statutory Compliance · GST; the rest stays with its own vertical, department and category (the total is unchanged). sb/sd/sc remember where the GST came from, for the GST report.
 const GST_BU='Chapterone Academy',GST_DEPT='Finance & Statutory Compliance',GST_CAT='GST';
@@ -126,11 +130,11 @@ function lines(){const out=[];for(const l of rawLines()){const g=r2(+l.gst||0),a
 function rawLines(){const out=[];
   for(const [id,a] of Object.entries(ALLOC)){if(a.cls==='dep')continue;const b=BANK[id-1],cm=mo(b.d);
     if(LN(a.cls))for(const l of a.lines){if(isMeta(l))continue;const lt_=l.t||a.cls,bs={k:lt_==='op'?'op':'non',cat:l.cat,am:l.am,cm,note:l.note||'',int:lt_==='int',v:(l.note&&l.note.trim())||vendB(b)},amt=+l.amt||0,gs=+l.gst||0;if(l.bu===POOL){if(pSplitOk(l)){for(const x of l.split)out.push({...bs,bu:x.bu,dept:x.dept,amt:amt*(+x.pct)/100,gst:gs*(+x.pct)/100})}else out.push({...bs,bu:'Unassigned',dept:'Pool not split',amt,gst:gs})}else out.push({...bs,bu:l.bu,dept:l.dept,amt,gst:gs})}
-    if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:p.net,t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
+    if(a.cls==='pay'){const ps=a.pay.map(i=>PAYX[i]),wt=p=>a.pamt&&a.pamt[p.id]!=null?+a.pamt[p.id]:netDue(p),t=sum(ps,wt)||1,xAmt=(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt||0),paidAmt=b.wd-xAmt;
       for(const l of (a.xl||[]))out.push({k:a.xk==='non'?'non':'op',bu:l.bu,dept:l.dept,cat:l.cat,am:l.am,cm,amt:+l.amt||0});
       if(!ps.length)out.push({k:'pay',bu:'Unassigned',dept:'Payroll (not linked)',cat:'Payroll',am:null,cm,amt:paidAmt,cashOnly:1});
       for(const p of ps)for(const l of (a.psplit&&a.psplit[p.id])||p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:null,cm,pm:p.m,amt:paidAmt*wt(p)/t*(+l.pct||0)/100,cashOnly:1})}
-    if(a.cls==='adv'||a.advx)out.push({k:'adv',bu:EMP[a.sid||a.advx.sid]?.bu||'Unassigned',dept:'Salary advance',cat:'Salary advance',am:null,cm,amt:a.cls==='adv'?b.wd:a.advx.amt,cashOnly:1});
+    if(a.cls==='adv'||a.advx)out.push({k:'pay',isAdv:1,bu:EMP[a.sid||a.advx.sid]?.bu||'Unassigned',dept:'Salary advance',cat:'Salary advance',am:null,cm,amt:a.cls==='adv'?b.wd:a.advx.amt,cashOnly:1});
   }
   // payroll accrual comes from the register itself (cost of the month = gross pay)
   for(const p of PAY)if(p.fy==='FY26-27'&&!p.nc&&p.gross)for(const l of p.split)out.push({k:'pay',bu:l.bu,dept:l.dept,cat:'Payroll',am:p.m,cm:null,amt:p.gross*(+l.pct||0)/100,accOnly:1});
@@ -167,7 +171,7 @@ function banking(){
   const descr=(b,a)=>{if(!a)return '';if(a.cls==='dep')return esc(a.note||'');if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(mixed(a)?`<b>${['op','non','int'].filter(x=>a.lines.some(l=>lt(a,l)===x)).map(x=>TN[x]+' '+W2(sum(a.lines.filter(l=>lt(a,l)===x),l=>+l.amt||0))).join(' + ')}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
     if(a.cls==='pay')return a.pay.length?`${a.pay.length===1?esc(PAYX[a.pay[0]].name)+' · '+ml(PAYX[a.pay[0]].m):a.pay.length+' payslips'}${a.advx?` · +${W(a.advx.amt)} advance`:''}${a.xl&&a.xl.length?` · +${W(sum(a.xl,l=>+l.amt))} ${a.xk==='non'?'non-operating':'expense'}`:''}`:'<span class="neg">No payslip linked</span>';
     if(a.cls==='card')return a.stm?a.stm.map(x=>`${gName(x.grp)} · ${W2(x.amt)}`).join('<br>'):`${a.cards.length} card transactions · ${[...new Set(a.cards.map(i=>CARDX[i].grp.replace('YESBANK-','')))].join(', ')}${a.adj?` · <span class="muted">${a.adj>0?'+':'−'}${W2(Math.abs(a.adj))} difference</span>`:''}`;
-    if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}`;return esc(a.note||'')};
+    if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}${a.advm&&a.advm.length?' · recovered '+a.advm.map(x=>ml(x.m)+' '+W2(x.amt)).join(', '):''}`;return esc(a.note||'')};
   return `<div class="bar"><h1>Banking</h1><div class="filters">${sel('f-acc','Account',[['llp','LLP · Federal Bank ··6093']],'llp',1)}${sel('f-fy','Fiscal year',fyOpts,S.bfy,1)}${sel('f-m','Month',[['','All months'],...bMonths.map(m=>[m,ml(m)])],S.m,!!S.m)}</div></div>
   ${(()=>{const f=rows[0],open=f?f.bal-f.dep+f.wd:0,close=last?last.bal:0,nM=new Set(rows.map(b=>mo(b.d))).size||1;
     const fyRows=BANK.filter(b=>S.bfy==='all'||fyOf(b.d)===S.bfy),M=bMonths.map(m=>{const r=fyRows.filter(b=>mo(b.d)===m);return {m,dep:sum(r,b=>b.dep),wd:sum(r,b=>b.wd),bal:r.length?r[r.length-1].bal:null}});
@@ -244,7 +248,7 @@ function banking(){
 function accLabel(a){const ms=a.cls==='pay'?a.pay.map(i=>PAYX[i].m):a.cls==='card'?a.cards.map(i=>CARDX[i].am):LN(a.cls)?a.lines.map(l=>l.am):[];return [...new Set(ms)].sort().map(mm).join(', ')}
 
 function allocTag(b,a){if(!a||b.dep)return '';let al=null;
-  if(a.cls==='pay'){al=sum(a.pay,i=>a.pamt&&a.pamt[i]!=null?+a.pamt[i]:PAYX[i].net)+(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt)}
+  if(a.cls==='pay'){al=sum(a.pay,i=>a.pamt&&a.pamt[i]!=null?+a.pamt[i]:netDue(PAYX[i]))+(a.advx?a.advx.amt:0)+sum(a.xl||[],l=>+l.amt)}
   else if(a.cls==='card'){al=a.stm?sum(a.stm,x=>x.amt):sum((a.cards||[]).map(i=>CARDX[i]),c=>c.dr-c.cr)}
   else return '<div class="alc ok">✓ Fully allocated</div>';
   const d=r2(b.wd-al);if(a.cls==='pay'&&d<=-1)return `<div class="alc adv">${W2(-d)} less than the payslip · advance recovered</div>`;return Math.abs(d)<(a.cls==='card'?TOL:1)?'<div class="alc ok">✓ Fully allocated</div>':`<div class="alc bad">${d>0?W2(d)+' not allocated':W2(-d)+' over-allocated'}</div>`}
@@ -275,7 +279,7 @@ function mapDrawer(id){
   const defLine=(am)=>({bu:(a.pay.length?PAYX[a.pay[0]].split[0].bu:'Chapterone Academy'),dept:'',cat:'',am:am||mo(b.d),amt:0});
   const syncX=()=>{if(a.xk==='op'||a.xk==='non'){const x=extraAmt();a.xl=a.xl&&a.xl.length?a.xl:[defLine()];if(a.xl.length===1)a.xl[0].amt=x}};
   function okToSave(){if(!a.cls)return false;if(a.cls==='int'&&!a.purpose)return false;if(LN(a.cls))return lnOk(a.lines,b.wd);
-    if(a.cls==='adv')return !!a.sid;if(a.cls==='card')return a.cards.length>0;if(a.cls==='pay'){const x=extraAmt();return a.pay.length>0&&a.pay.every(i=>spSum(psplit[i]||PAYX[i].split)===100&&appOf(i)>0)&&appTot()<=b.wd+1&&(!x||a.xk==='adv'||((a.xk==='op'||a.xk==='non')&&lnOk(a.xl||[],x)))}return true}
+    if(a.cls==='adv')return !!a.sid&&!!a.advm&&a.advm.every(x=>x.m&&+x.amt>0)&&Math.abs(r2(sum(a.advm,x=>+x.amt||0)-b.wd))<1;if(a.cls==='card')return a.cards.length>0;if(a.cls==='pay'){const x=extraAmt();return a.pay.length>0&&a.pay.every(i=>spSum(psplit[i]||PAYX[i].split)===100&&appOf(i)>0)&&appTot()<=b.wd+1&&(!x||a.xk==='adv'||((a.xk==='op'||a.xk==='non')&&lnOk(a.xl||[],x)))}return true}
   const payCands=q=>{const pe=payeeOf(b);return PAY.filter(p=>p.net&&!a.pay.includes(p.id)&&payBal(p,id)>=1).map(p=>[p,q?((p.name+' '+p.sid).toLowerCase().includes(q)?1:0):payeeScore(pe,p.name)]).filter(x=>x[1]>0)
     .sort((x,y)=>y[1]-x[1]||(Math.abs(payBal(y[0],id)-b.wd)<1)-(Math.abs(payBal(x[0],id)-b.wd)<1)||Math.abs(mi(x[0].m)-(mi(mo(b.d))-1))-Math.abs(mi(y[0].m)-(mi(mo(b.d))-1))).map(x=>x[0])};
   const payAuto=()=>{if(a.pay.length||cur)return;const pe=payeeOf(b),c=payCands('').find(p=>Math.abs(payBal(p,id)-b.wd)<1&&payeeScore(pe,p.name)>=3);if(c)addPay(c.id)};
@@ -295,7 +299,7 @@ function mapDrawer(id){
     if(a.cls==='pay'){const linked=a.pay.map(i=>PAYX[i]),tot=appTot(),diff=r2(b.wd-tot),xamt=extraAmt(),pe=payeeOf(b),q=pq.trim().toLowerCase();
       const cand=payCands(q).slice(0,8);
       body+=`<div class="lbl">Which payslips does this pay?</div>
-      ${linked.map(p=>{const sp=psplit[p.id]||p.split;return `<div class="match on" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="pill pay">${p.sid}</span><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b> · ${ml(p.m)} payroll<br><span class="small muted">${spTxtA(sp,appOf(p.id)||p.net)}</span><br><span class="small" style="color:${r2(payBal(p,id)-appOf(p.id))>=1?'#B45309':'#0E7C3A'}">Payslip ${W2(p.net)} · paid before ${W2(payApp(p,id))} · ${r2(payBal(p,id)-appOf(p.id))>=1?'balance still to pay '+W2(payBal(p,id)-appOf(p.id)):'fully paid with this payment'}</span></span><span style="text-align:right"><span class="small muted">this payment</span><br><input class="amt" style="width:120px" inputmode="decimal" data-pamt="${p.id}" value="${a.pamt[p.id]??''}"></span><button type="button" class="btn sm ghost" data-spopen="${p.id}">${spOpen[p.id]?'Done':'Split this payment by department'}</button><button type="button" class="rem" data-unpay="${p.id}" aria-label="Remove payslip">×</button></div>${spOpen[p.id]?spEditor(p.id,sp,appOf(p.id)||p.net):''}</div>`}).join('')}
+      ${linked.map(p=>{const sp=psplit[p.id]||p.split;return `<div class="match on" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="pill pay">${p.sid}</span><span style="flex:1"><b style="font-weight:500">${esc(p.name)}</b> · ${ml(p.m)} payroll<br><span class="small muted">${spTxtA(sp,appOf(p.id)||p.net)}</span><br><span class="small" style="color:${r2(payBal(p,id)-appOf(p.id))>=1?'#B45309':'#0E7C3A'}">Payslip ${W2(netDue(p))}${advX(p)?' (after '+W2(advX(p))+' advance recovery)':''} · paid before ${W2(payApp(p,id))} · ${r2(payBal(p,id)-appOf(p.id))>=1?'balance still to pay '+W2(payBal(p,id)-appOf(p.id)):'fully paid with this payment'}</span></span><span style="text-align:right"><span class="small muted">this payment</span><br><input class="amt" style="width:120px" inputmode="decimal" data-pamt="${p.id}" value="${a.pamt[p.id]??''}"></span><button type="button" class="btn sm ghost" data-spopen="${p.id}">${spOpen[p.id]?'Done':'Split this payment by department'}</button><button type="button" class="rem" data-unpay="${p.id}" aria-label="Remove payslip">×</button></div>${spOpen[p.id]?spEditor(p.id,sp,appOf(p.id)||p.net):''}</div>`}).join('')}
       <input class="srch" id="pq" placeholder="Search employee name or staff ID" value="${esc(pq)}">
       <div class="small muted" style="margin-top:6px">${q?'Payslips matching your search:':pe?`Payslips in the payroll register for “${esc(pe)}” (the name on the bank line):`:'Search by employee name'}</div>
       ${cand.map(p=>{const pa=payApp(p,id);return `<button type="button" class="match" data-pay="${p.id}"><span class="pill">${p.sid}</span><span style="flex:1">${esc(p.name)} · ${ml(p.m)} payroll${pa>=1?` · part paid ${W2(pa)} already`:''}</span><b>${W2(payBal(p,id))}</b>${pa>=1?'<span class="small muted" style="margin-left:6px">balance</span>':''}</button>`}).join('')}
@@ -319,8 +323,12 @@ function mapDrawer(id){
         <div class="hint">Each card purchase is expense in its accrual month. Its cash month is when this bank payment was made (${ml(mo(b.d))}). The same mapping shows in the card view (Banking → account: credit card).</div>`}}
     if(a.cls==='adv'){const emps=Object.values(EMP).sort((x,y)=>x.name.localeCompare(y.name));
       body+=`<div class="lbl">Advance to which employee?</div><div class="field"><select id="advsid"><option value="">Choose employee…</option>${emps.map(e=>`<option value="${e.sid}"${e.sid===a.sid?' selected':''}>${esc(e.name)} · ${e.sid} · ${esc(e.bu||'')}</option>`).join('')}</select></div>
+      ${(()=>{a.advm=a.advm&&a.advm.length?a.advm:[{m:mo(b.d),amt:b.wd}];const pm=[...new Set([...PAY.map(p=>p.m),mo(b.d),nextM(mo(b.d)),nextM(nextM(mo(b.d)))])].sort(),tot=r2(sum(a.advm,x=>+x.amt||0)),df=r2(b.wd-tot);
+        return `<div class="lbl">Which payroll month(s) is it recovered from? Split it if it covers more than one month</div><div class="tw" style="margin-top:0"><table class="lines"><thead><tr><th>Payroll month</th><th style="width:30%" class="num">Amount recovered</th><th></th></tr></thead><tbody>
+        ${a.advm.map((x,i)=>`<tr><td><select data-advk="m" data-i="${i}">${pm.map(m=>`<option value="${m}"${m===x.m?' selected':''}>${ml(m)} payroll</option>`).join('')}</select></td><td><input class="amt" inputmode="decimal" data-advk="amt" data-i="${i}" value="${x.amt}"></td><td>${a.advm.length>1?`<button type="button" class="rem" data-advrm="${i}" aria-label="Remove month">×</button>`:''}</td></tr>`).join('')}
+        </tbody></table></div><div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button class="btn sm ghost" type="button" data-advadd="1">＋ Add month</button><span class="${Math.abs(df)<1?'ok-b':'bad-b'}">${Math.abs(df)<1?'✓ Fully allocated':(df>0?W2(df)+' left to allocate':W2(-df)+' over')}</span></div>`})()}
       ${a.sid?`<div class="sumbar"><span>Advances given <b>${W(advGiven(a.sid)+(cur&&cur.cls==='adv'&&cur.sid===a.sid?0:b.wd))}</b></span><span>Recovered in payroll <b>${W(advRec(a.sid))}</b></span><span>Outstanding after this <b>${W(advGiven(a.sid)+(cur&&cur.cls==='adv'&&cur.sid===a.sid?0:b.wd)-advRec(a.sid))}</b></span></div>`:''}
-      <div class="hint">An advance is not an expense when paid. It is recovered by entering "Advance recovery" on the employee's later payslips in Payroll; the salary cost still books in each payroll month.</div>`}
+      <div class="hint">An advance is not a separate cost: the salary still books in each payroll month. In the month(s) above, that payslip's net payable drops by the amount recovered, so the salary payment you map is smaller and cash matches the bank. The advance itself counts as payroll cash in the month it left the bank.</div>`}
     if(a.cls==='int')body+=`<div class="hint" style="margin-top:14px">Left out of expenses and cash flow analysis by department.</div>`;
     if(a.cls)body+=`<div class="lbl">Remarks</div><textarea id="note" placeholder="Anything to remember about this payment">${esc(a.note)}</textarea>`;
     $('dbody').innerHTML=body;
@@ -334,11 +342,11 @@ function mapDrawer(id){
     if(LN(a.cls)){keep.lines=a.lines.map(l=>{const x={...l,amt:+l.amt,gst:+l.gst||0};if(!x.t||x.t===a.cls)delete x.t;return x});if(a.cls==='int')keep.purpose=a.purpose||''}
     if(a.cls==='pay'){{const ps={};for(const i of a.pay)if(psplit[i]){const s=psplit[i].map(l=>({bu:l.bu,dept:l.dept,pct:+l.pct}));if(JSON.stringify(s)!==JSON.stringify(PAYX[i].split.map(l=>({bu:l.bu,dept:l.dept,pct:+l.pct}))))ps[i]=s}if(Object.keys(ps).length)keep.psplit=ps}keep.pay=a.pay.slice();keep.pamt={};a.pay.forEach(i=>{keep.pamt[i]=appOf(i);PAYX[i].bank=id});const x=extraAmt();keep.advx=x&&a.xk==='adv'?{sid:PAYX[a.pay[0]].sid,amt:x}:null;if(x&&(a.xk==='op'||a.xk==='non')){keep.xk=a.xk;keep.xl=(a.xl||[]).map(l=>({...l,amt:+l.amt,gst:+l.gst||0}))}}
     if(a.cls==='card'){keep.cards=a.cards.slice();{const sel=sum(a.cards.map(i=>CARDX[i]),c=>c.dr-c.cr),df=r2(b.wd-sel);keep.adj=Math.abs(df)>=0.005&&Math.abs(df)<TOL?df:0}for(const i of a.cards){Object.assign(CARDX[i],{bu:cedit[i].bu,dept:cedit[i].dept,cat:cedit[i].cat,am:cedit[i].am,note:cedit[i].note||'',gst:+String(cedit[i].gst||0).replace(/[₹,\s]/g,'')||0,paid:id})}}
-    if(a.cls==='adv')keep.sid=a.sid;
+    if(a.cls==='adv'){keep.sid=a.sid;keep.advm=(a.advm||[]).map(x=>({m:x.m,amt:r2(+x.amt)}))}
     ALLOC[id]=keep}
   openDrawer(`Map withdrawal · ${W2(b.wd)}`,`${fd(b.d)} · ${esc((b.p||'').slice(0,70))}`,draw);
   const D=$('drawer');
-  D.onclick=e=>{if(spEvent(e,gsp,draw))return;const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  D.onclick=e=>{if(spEvent(e,gsp,draw))return;const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(d.advadd){const last=a.advm[a.advm.length-1];a.advm.push({m:nextM(last?last.m:mo(b.d)),amt:Math.max(0,r2(b.wd-sum(a.advm,x=>+x.amt||0)))});draw();return}if(d.advrm!=null&&d.advrm!==''){a.advm.splice(+d.advrm,1);draw();return}
     if(d.spopen){gsp(d.spopen);spOpen[d.spopen]=!spOpen[d.spopen];draw();return}
     if(d.cls){a.cls=d.cls;if(a.cls==='pay')payAuto();if(a.cls==='int'){a.lines.forEach(l=>{if(!l.cat)l.cat='Internal transfer'})}draw()}
     else if(d.xk){a.xk=d.xk;if(d.xk!=='adv'){a.xl=a.xl&&a.xl.length?a.xl:[defLine()];syncX()}draw()}
@@ -353,7 +361,7 @@ function mapDrawer(id){
     else if('save' in d||'savenext' in d){save();render();toast('Saved · '+CL[a.cls].n);if('savenext' in d){const n=nextUnmapped(id);n?mapDrawer(n.id):closeDrawer()}else closeDrawer()}
     else if('skip' in d){const n=nextUnmapped(id);n&&n.id!==id?mapDrawer(n.id):closeDrawer()}
     else if('clear' in d){for(const p of PAY)if(p.bank===id)p.bank=null;for(const c of CARD)if(c.paid===id)c.paid=null;delete ALLOC[id];closeDrawer();render();toast('Mapping removed')}};
-  D.onchange=e=>{if(spEvent(e,gsp,draw))return;const t=e.target,d=t.dataset;
+  D.onchange=e=>{if(spEvent(e,gsp,draw))return;const t=e.target,d=t.dataset;if(d.advk){const L=a.advm[+d.i];L[d.advk]=d.advk==='amt'?t.value.replace(/[₹,\s]/g,''):t.value;draw();return}
     if(t.value==='__add'&&d.k==='cat'){const n=addCat();if(!n){draw();return}t.innerHTML=catOpts(n);t.value=n}
     if(d.pamt){a.pamt[d.pamt]=r2(+t.value.replace(/[₹,\s]/g,'')||0);syncX();draw();return}
     if(d.k&&d.i!=null&&d.lk){const L=arrOf(d.lk)[+d.i];L[d.k]=d.k==='amt'||d.k==='gst'?t.value.replace(/[₹,\s]/g,''):t.value;if(d.k==='t'&&t.value==='int'&&!L.cat)L.cat='Internal transfer';if(d.k==='bu'){if(t.value===POOL){L.dept=POOL}else if(L.dept===POOL)L.dept='';delete L.split}if(d.k==='cat'){if(t.value===META_CAT){L.bu=META_BU;L.dept=META_BU;delete L.split}else if(L.bu===META_BU){L.bu='';L.dept=''}}draw()}
@@ -361,7 +369,7 @@ function mapDrawer(id){
     else if(d.c){cedit[d.c][d.k]=t.value;if(d.k==='cat'){const E=cedit[d.c];if(t.value===META_CAT){E.bu=META_BU;E.dept=META_BU;draw();return}else if(E.bu===META_BU){E.bu='';E.dept='';draw();return}}if(d.k==='bu'){if(t.value===POOL)cedit[d.c].dept=POOL;else if(cedit[d.c].dept===POOL)cedit[d.c].dept='';draw();return}$('dfoot').querySelectorAll('[data-save],[data-savenext]').forEach(x=>x.disabled=!okToSave())}
     else if(t.id==='advsid'){a.sid=t.value;draw()}
     else if(t.id==='note')a.note=t.value};
-  D.oninput=e=>{const t=e.target,d=t.dataset;if(d.sp){spEvent(e,gsp,()=>{});return}
+  D.oninput=e=>{const t=e.target,d=t.dataset;if(d.advk==='amt'){a.advm[+d.i].amt=t.value.replace(/[₹,\s]/g,'');return}if(d.sp){spEvent(e,gsp,()=>{});return}
     if(t.id==='pq'){pq=t.value;clearTimeout(D._q);D._q=setTimeout(draw,200)}
     else if(d.k==='amt'&&d.i!=null&&d.lk){arrOf(d.lk)[+d.i].amt=t.value.replace(/[₹,\s]/g,'');const diff=r2(totOf(d.lk)-sum(arrOf(d.lk),l=>+l.amt||0)),s=$('alloc-'+d.lk);s.className=diff===0?'ok-b':'bad-b';s.textContent=diff===0?'✓ Fully allocated':(diff>0?W2(diff)+' left to allocate':W2(-diff)+' over');$('dfoot').querySelectorAll('[data-save],[data-savenext]').forEach(x=>x.disabled=!okToSave())}
     else if(d.k==='cat'&&d.i!=null&&d.lk){arrOf(d.lk)[+d.i].cat=t.value;$('dfoot').querySelectorAll('[data-save],[data-savenext]').forEach(x=>x.disabled=!okToSave())}
@@ -371,7 +379,7 @@ function mapDrawer(id){
 function openDrawer(t,s,draw){$('dt').textContent=t;$('ds').innerHTML=s;draw();$('scrim').hidden=false;$('drawer').hidden=false;$('dbody').scrollTop=0}
 function closeDrawer(){$('scrim').hidden=true;$('drawer').hidden=true;const D=$('drawer');D.onclick=D.oninput=D.onchange=null}
 
-const payStatus=p=>{if(p.nc)return 'nc';const ap=payApp(p);if(p.net&&ap>=p.net-1)return 'paid';if(ap>=1)return 'part';if(p.bank)return 'paid';return p.fy==='FY25-26'?'hist':p.net?'open':'blank'};
+const payStatus=p=>{if(p.nc)return 'nc';const ap=payApp(p);if(p.net&&ap>=netDue(p)-1)return 'paid';if(ap>=1)return 'part';if(p.bank)return 'paid';return p.fy==='FY25-26'?'hist':p.net?'open':'blank'};
 // ================= shared building blocks — same structure as Banking =================
 const BP={s2:v=>Math.abs(v)>=1e7?`₹${(v/1e7).toFixed(2)}Cr`:Math.abs(v)>=1e5?`₹${(v/1e5).toFixed(1)}L`:Math.abs(v)>=1e3?`₹${Math.round(v/1e3)}k`:`₹${Math.round(v)}`};
 BP.spark=(vals,c,si)=>{if(!vals.length)return '';const Wd=220,H=44,mx=Math.max(1,...vals),mn=Math.min(0,...vals),x=i=>vals.length>1?4+i*(Wd-8)/(vals.length-1):Wd/2,y=v=>H-4-(v-mn)/(mx-mn||1)*(H-10);
@@ -495,9 +503,9 @@ function expenses(){S.esrc=S.esrc||'all';
   const pms=[...new Set([...PAY.filter(p=>p.fy==='FY26-27'&&inP(p.m)).map(p=>p.m),...cats.flatMap(m=>[...(pfor[m]||[])])])].filter(m=>PAY.some(p=>p.m===m)).sort();
   const stat=cat=>all.filter(l=>l.k==='stat'&&l.cat===cat),tdsL=stat('TDS Payment'),pfL=stat('PF / ESI Payment');
   const sp=(L,m)=>{const x=L.filter(l=>l.sam===m);return {a:sum(x,l=>l.amt),cm:x.map(l=>l.cm).filter(Boolean).sort()[0]}};
-  const pRow=m=>{const r=PAY.filter(p=>p.m===m),f=k=>sum(r,p=>+p[k]||0),gross=f('gross'),retCash=sum(r,p=>p.rett==='CTC Provision'?0:(+p.ret||0)),calc=gross-f('oded')-f('tds')-retCash-f('epf')-f('pt')-f('lwf')-f('oc')-f('hold')-f('adv')-f('fnf')+f('rel'),srcCtc=r.some(p=>p.ctc);
+  const pRow=m=>{const r=PAY.filter(p=>p.m===m),f=k=>sum(r,p=>+p[k]||0),gross=f('gross'),retCash=sum(r,p=>p.rett==='CTC Provision'?0:(+p.ret||0)),calc=gross-f('oded')-f('tds')-retCash-f('epf')-f('pt')-f('lwf')-f('oc')-f('hold')-sum(r,advE)-f('fnf')+f('rel'),srcCtc=r.some(p=>p.ctc);
     const nb=r.filter(p=>p.bank),notes=[...new Set([...nb.map(p=>(ALLOC[p.bank]&&ALLOC[p.bank].note)||''),...r.map(p=>p.rem||''),...r.map(p=>FLAGS['pay:'+p.id]&&FLAGS['pay:'+p.id]!=='(no note)'?`⚑ ${p.name}: ${FLAGS['pay:'+p.id]}`:'')].map(x=>String(x).trim()).filter(x=>x&&x!=='x'))];
-    return {m,n:new Set(r.map(p=>p.sid)).size,gross,erpf:f('erpf'),ctc:sum(r,ctcOf),srcCtc,oded:f('oded'),tds:f('tds'),ret:f('ret'),epf:f('epf'),pt:f('pt'),lwf:f('lwf'),oc:f('oc'),hold:f('hold'),adv:f('adv'),rel:f('rel'),net:calc,calc,paid:sum(r,payPaid),lk:nb.length,cnt:r.length,dates:[...new Set(nb.map(p=>BANK[p.bank-1].d))].sort(),notes}};
+    return {m,n:new Set(r.map(p=>p.sid)).size,gross,erpf:f('erpf'),ctc:sum(r,ctcOf),srcCtc,oded:f('oded'),tds:f('tds'),ret:f('ret'),epf:f('epf'),pt:f('pt'),lwf:f('lwf'),oc:f('oc'),hold:f('hold'),adv:sum(r,advE),rel:f('rel'),net:calc,calc,paid:sum(r,payPaid),lk:nb.length,cnt:r.length,dates:[...new Set(nb.map(p=>BANK[p.bank-1].d))].sort(),notes}};
   const PR=pms.map(pRow),PT=f=>sum(PR,f),pp=(a,b)=>b?pct(a/b):'—';
   const payHtml=nonS||S.esrc==='card'?'':`<div class="sec6"><div class="sec6h"><h2>Payroll</h2></div>
     <div class="tw xpw"><table class="tb6 wide"><thead><tr class="gh6"><th rowspan="2" class="stk">Payroll month</th><th rowspan="2" class="num">People</th><th colspan="3" class="gc6">Earnings</th><th colspan="11" class="gc6">Deductions</th><th rowspan="2" class="num">Retention release</th><th rowspan="2" class="num">Net payable</th><th colspan="5" class="gc6">Bank payment</th><th colspan="3" class="gc6">Statutory payments</th></tr>
@@ -626,10 +634,10 @@ function payroll(){
   const fyAll=PAY.filter(p=>p.fy===S.pfy),months=[...new Set(fyAll.map(p=>p.m))].sort(),hist=S.pfy==='FY25-26';
   const all=fyAll.filter(p=>(!S.pm||p.m===S.pm)&&(!S.pbu||p.bu===S.pbu));
   let rows=all;if(S.pq){const q=S.pq.toLowerCase();rows=rows.filter(p=>(p.name+' '+p.sid+' '+(p.role||'')).toLowerCase().includes(q))}if(S.pst!=='all')rows=rows.filter(p=>payStatus(p)===S.pst);
-  const s=f=>sum(all,f),gross=s(p=>p.gross),net=s(p=>p.net),paid=s(p=>payPaid(p)),open=all.filter(p=>payStatus(p)==='open');
-  const ded=s(p=>(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+(p.adv||0)),rel=s(p=>p.rel),diff=net-(gross-ded+rel);
+  const s=f=>sum(all,f),gross=s(p=>p.gross),net=s(netDue),paid=s(p=>payPaid(p)),open=all.filter(p=>payStatus(p)==='open');
+  const ded=s(p=>(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+advE(p)),rel=s(p=>p.rel),diff=net-(gross-ded+rel);
   const sids=[...new Set(PAY.map(p=>p.sid))],advOut=sum(sids,x=>Math.max(0,advGiven(x)-advRec(x))),held=sum(fyAll,p=>p.ret)-sum(fyAll,p=>p.rel);
-  const mser=months.map(m=>{const r=fyAll.filter(p=>p.m===m&&(!S.pbu||p.bu===S.pbu));return {m,g:sum(r,p=>p.gross),n:sum(r,p=>p.net),pd:sum(r,p=>payPaid(p)),h:new Set(r.map(p=>p.sid)).size,ret:sum(r,p=>p.ret)-sum(r,p=>p.rel)}});
+  const mser=months.map(m=>{const r=fyAll.filter(p=>p.m===m&&(!S.pbu||p.bu===S.pbu));return {m,g:sum(r,p=>p.gross),n:sum(r,netDue),pd:sum(r,p=>payPaid(p)),h:new Set(r.map(p=>p.sid)).size,ret:sum(r,p=>p.ret)-sum(r,p=>p.rel)}});
   const ci=S.pm?months.indexOf(S.pm):months.length-1,cm=mser[ci],pv=ci>0?mser[ci-1]:null,mi=S.pm?ci:-1;
   let cum=0;const retCum=mser.map(x=>cum+=x.ret);
   const split=f=>{const o={};all.forEach(p=>p.split.forEach(l=>{o[l[f]]=(o[l[f]]||0)+(p.gross||0)*(+l.pct||0)/100}));return Object.entries(o).sort((a,b)=>b[1]-a[1])};
@@ -656,8 +664,8 @@ function payroll(){
       ${S.ptab==='reg'?`<label class="sel" for="p-st"><span>Status</span><select id="p-st">${[['all','All'],['paid','Linked'],['part','Part paid'],['open','Not linked'],['nc','Not considered']].map(([k,l])=>`<option value="${k}"${S.pst===k?' selected':''}>${l}</option>`).join('')}</select></label>`:''}
       <label class="sel txt" for="p-q"><span>Search</span><input id="p-q" value="${esc(S.pq)}" placeholder="Name or staff ID"></label></div></div>
     ${S.ptab==='reg'?`<div class="tw"><table class="tb6"><thead><tr><th>Employee</th><th>Month</th><th>Allocation</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net payable</th><th>Bank payment</th><th>Status</th></tr></thead><tbody>
-    ${pgr.map(p=>{const b=p.bank?BANK[p.bank-1]:null,[c,l]=stl[payStatus(p)],dd=(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+(p.adv||0);return `<tr class="click" data-p="${p.id}"><td><div class="who6">${flagBtn('pay',p.id)}${V6.av(p.name)}<div><b>${esc(p.name)}</b><small>${p.sid} · ${esc(p.role||p.wt||'')}</small></div></div></td><td class="small nowrap">${ml(p.m)}</td><td class="small">${spTxt(p.split)}</td>
-      <td class="num">${W2(p.gross)}</td><td class="num">${W2(dd)}${p.rel?`<div class="muted small">+${W(p.rel)} released</div>`:''}</td><td class="num"><b>${W2(p.net)}</b></td><td class="small">${b?`${fd(b.d)} · ${W(b.wd)}`:''}${p.rem?`<div class="muted">“${esc(p.rem)}”</div>`:''}</td><td><span class="st6 ${c==='ok'?'in':c==='wait'?'wt':''}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No payslips match.</td></tr>'}
+    ${pgr.map(p=>{const b=p.bank?BANK[p.bank-1]:null,[c,l]=stl[payStatus(p)],dd=(p.tds||0)+(p.ret||0)+(p.epf||0)+(p.pt||0)+(p.lwf||0)+(p.oded||0)+advE(p);return `<tr class="click" data-p="${p.id}"><td><div class="who6">${flagBtn('pay',p.id)}${V6.av(p.name)}<div><b>${esc(p.name)}</b><small>${p.sid} · ${esc(p.role||p.wt||'')}</small></div></div></td><td class="small nowrap">${ml(p.m)}</td><td class="small">${spTxt(p.split)}</td>
+      <td class="num">${W2(p.gross)}</td><td class="num">${W2(dd)}${p.rel?`<div class="muted small">+${W(p.rel)} released</div>`:''}</td><td class="num"><b>${W2(netDue(p))}</b>${advX(p)?`<div class="muted small">after ${W(advX(p))} advance</div>`:''}</td><td class="small">${b?`${fd(b.d)} · ${W(b.wd)}`:''}${p.rem?`<div class="muted">“${esc(p.rem)}”</div>`:''}</td><td><span class="st6 ${c==='ok'?'in':c==='wait'?'wt':''}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="8" class="muted">No payslips match.</td></tr>'}
     </tbody></table></div>${V6.pager('ppage',S.ppage,pages)}`
     :`<div class="tw"><table class="tb6"><thead><tr><th>Employee</th><th>Vertical</th><th class="num">Payslips</th><th class="num">Gross</th><th class="num">Retention held</th><th class="num">Advances given</th><th class="num">Recovered</th><th class="num">Outstanding</th></tr></thead><tbody>
     ${emps.map(e=>`<tr><td><div class="who6">${V6.av(e.name)}<div><b>${esc(e.name)}</b><small>${e.sid} · ${esc(e.role||'')}</small></div></div></td><td class="small">${esc(e.bu||'')}</td><td class="num">${e.n}</td><td class="num">${W(e.gross)}</td><td class="num">${W(e.ret)}</td><td class="num">${W2(e.ag)}</td><td class="num">${W2(e.ar)}</td><td class="num ${e.ag-e.ar>0?'neg':''}">${W2(e.ag-e.ar)}</td></tr>`).join('')}</tbody></table></div>`}</div>
@@ -741,7 +749,7 @@ function payDrawer(pid){const p=PAYX[pid],F=[['base','Base / earnings'],['allow'
   const calc=()=>r2((+v.gross||0)-(+v.tds||0)-(+v.ret||0)-(+v.epf||0)-(+v.pt||0)-(+v.lwf||0)-(+v.oded||0)-(+v.adv||0)+(+v.rel||0));
   function draw(){const cands=BANK.filter(b=>b.wd&&(b.id===pick||(!ALLOC[b.id]||ALLOC[b.id].cls==='pay'))&&p.net&&(Math.abs(b.wd-(+v.net||0))<1||b.id===pick)&&b.d>=p.m+'-01').slice(0,6),out=advGiven(p.sid)-advRec(p.sid);
     $('dbody').innerHTML=`<div class="fgrid">${F.map(([k,l])=>`<div class="field"><label for="pf-${k}">${l}</label><input id="pf-${k}" data-f="${k}" inputmode="decimal" value="${v[k]??''}"></div>`).join('')}
-      </div><div class="lbl">Cost allocation — split this person's pay across verticals and departments</div>${spEditor(p.id,sp,+v.gross||0)}
+      </div>${advAuto(p)?`<div class="hint">${W2(advAuto(p))} advance paid earlier (mapped in Banking) is recovered in this month.${advX(p)?` After it, the balance to pay is <b>${W2(netDue(p))}</b>.`:' It is already in the advance recovery above.'}</div>`:''}<div class="lbl">Cost allocation — split this person's pay across verticals and departments</div>${spEditor(p.id,sp,+v.gross||0)}
     <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pf-fwd" ${fwd?'checked':''}> Use this split for ${esc(p.name.split(' ')[0])}'s later payslips too</label>
     <div class="sumbar"><span>Gross − deductions − advance recovery + release = <b id="calc">${W2(calc())}</b></span><span id="calcok" class="${Math.abs(calc()-(+v.net||0))<1?'ok-b':'bad-b'}">${Math.abs(calc()-(+v.net||0))<1?'✓ matches net payable':'differs from net payable'}</span><button class="btn sm ghost" type="button" data-usecalc>Set net payable to this</button>${out||advGiven(p.sid)?`<span>Advance outstanding for ${esc(p.name.split(' ')[0])}: <b>${W2(out)}</b></span>`:''}</div>
     <div class="lbl">Bank payment for this payslip</div>
@@ -812,7 +820,7 @@ function bankingPro(){
   const descr=(b,a)=>{if(!a)return '';if(a.cls==='dep')return esc(a.note||'');if(LN(a.cls))return (a.cls==='int'&&a.purpose?`<b>${esc(a.purpose)}</b> · `:'')+(mixed(a)?`<b>${['op','non','int'].filter(x=>a.lines.some(l=>lt(a,l)===x)).map(x=>TN[x]+' '+W2(sum(a.lines.filter(l=>lt(a,l)===x),l=>+l.amt||0))).join(' + ')}</b> · `:'')+(a.lines.length>1?`<b>${a.lines.length} splits</b> · ${[...new Set(a.lines.map(l=>l.dept))].join(', ')}`:`${esc(a.lines[0].bu)} · ${esc(a.lines[0].dept)} · ${esc(a.lines[0].cat)}${a.lines[0].note?' · <i>'+esc(a.lines[0].note)+'</i>':''}${+a.lines[0].gst?' · GST '+W2(+a.lines[0].gst):''}`);
     if(a.cls==='pay')return a.pay.length?`${a.pay.length===1?esc(PAYX[a.pay[0]].name)+' · '+ml(PAYX[a.pay[0]].m):a.pay.length+' payslips'}${a.advx?` · +${W(a.advx.amt)} advance`:''}${a.xl&&a.xl.length?` · +${W(sum(a.xl,l=>+l.amt))} ${a.xk==='non'?'non-operating':'expense'}`:''}`:'<span class="neg">No payslip linked</span>';
     if(a.cls==='card')return a.stm?a.stm.map(x=>`${gName(x.grp)} · ${W2(x.amt)}`).join('<br>'):`${a.cards.length} card transactions · ${[...new Set(a.cards.map(i=>CARDX[i].grp.replace('YESBANK-','')))].join(', ')}${a.adj?` · <span class="muted">${a.adj>0?'+':'−'}${W2(Math.abs(a.adj))} difference</span>`:''}`;
-    if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}`;return esc(a.note||'')};
+    if(a.cls==='adv')return `Advance to ${esc(EMP[a.sid]?.name||'—')}${a.advm&&a.advm.length?' · recovered '+a.advm.map(x=>ml(x.m)+' '+W2(x.amt)).join(', '):''}`;return esc(a.note||'')};
   const stOpts=[['all','Any status'],['un','Unmapped'],['mapped','Mapped'],...CLS.map(c=>[c[0],c[1]])];
   const ci6=S.m?bMonths.indexOf(S.m):Math.max(0,bMonths.length-2),cM=M[ci6],pM=ci6>0?M[ci6-1]:null,cls6=b=>ALLOC[b.id]?ALLOC[b.id].cls:'un';
   const sideMonth=S.bside==='month'&&cM,sw=sideMonth?wdr.filter(b=>mo(b.d)===cM.m):wdr;
@@ -938,7 +946,7 @@ function importDrawer(kind){let k=kind==='card'?'card':kind==='payroll'?'payroll
     const kb=e.target.closest('[data-kind]');if(kb){const f=$('impf').files[0];k=kb.dataset.kind;draw();if(f){const dt=new DataTransfer();dt.items.add(f);$('impf').files=dt.files}return}
     const b=e.target.closest('[data-imp]');if(!b)return;const f=$('impf').files[0];if(!f){$('impres').innerHTML='<span class="bad-b">Choose a file first.</span>';return}
     b.disabled=true;$('impres').textContent='Importing…';try{const r=await API.importFile(f,($('impgrp')||{}).value?.trim()||'',k);$('impres').innerHTML=`<span class="ok-b">✓ ${esc(r.summary)}</span>`;$('dfoot').innerHTML='<span style="flex:1"></span><button class="btn" type="button" data-reload>Done</button>';$('drawer').onclick=ev=>{if(ev.target.closest('[data-reload]'))API.reload()}}catch(err){$('impres').innerHTML=`<span class="bad-b">${esc(err.message||'Import failed')}</span>`;b.disabled=false}}}
-function render(){_pm=null;const v=S.v;
+function render(){_pm=null;_am=null;const v=S.v;
   $('main').innerHTML=v==='banking'?(S.acct==='card'?card():bankingPro()):v==='payroll'?payroll():expenses();sync();
   // remember filters, sort, tabs and month while you move between modules (kept for this browser session)
   try{const o={};for(const k in S)if(k!=='v'&&k[0]!=='_')o[k]=S[k];sessionStorage.setItem('fin:S',JSON.stringify(o))}catch(e){}}
