@@ -113,7 +113,7 @@ export const POST = handler(async (req) => {
       const [{ n }] = await sql`SELECT count(*)::int AS n FROM fin_card WHERE id LIKE ${'CC-' + ym + '-%'}`;
       let seq = n + 1, id = '';
       for (;;) { id = `CC-${ym}-${String(seq).padStart(3, '0')}`; const [x] = await sql`SELECT 1 FROM fin_card WHERE id = ${id}`; if (!x) break; seq++; }
-      const r = await sql`INSERT INTO fin_card (id, d, p, dr, cr, grp, dedupe) VALUES (${id}, ${c.d}, ${c.p}, ${c.dr}, ${c.cr}, ${c.grp}, ${c.dedupe}) ON CONFLICT (dedupe) DO NOTHING`;
+      const r = await sql`INSERT INTO fin_card (id, d, p, dr, cr, grp, dedupe, data) VALUES (${id}, ${c.d}, ${c.p}, ${c.dr}, ${c.cr}, ${c.grp}, ${c.dedupe}, ${sql.json((c.pay ? { pay: 1 } : {}) as never)}) ON CONFLICT (dedupe) DO NOTHING`;
       added += r.count;
     }
     done.push(`Card statement ${cardStmt[0]?.grp ?? ''}: ${added} new transaction${added === 1 ? '' : 's'}, ${cardStmt.length - added} already imported`);

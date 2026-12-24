@@ -131,7 +131,7 @@ export function parseWorkbookBankIds(wb: XLSX.WorkBook): Record<string, { d: str
   return out;
 }
 /** YES Bank RazorpayX card statement: Date · Transaction Details · Merchant Category · Amount (… Dr / … Cr). */
-export function parseCardStatement(wb: XLSX.WorkBook, grp: string): Omit<CardRow, 'id'>[] | null {
+export function parseCardStatement(wb: XLSX.WorkBook, grp: string): (Omit<CardRow, 'id'> & { pay?: boolean })[] | null {
   for (const name of wb.SheetNames) {
     const r = rows(wb.Sheets[name]);
     const hi = findHeader(r, (h) => h.some((x) => x === 'date' || x === 'transaction date') && h.some((x) => x.includes('amount')) && h.some((x) => x.includes('detail') || x.includes('description') || x.includes('particular')));
@@ -139,7 +139,7 @@ export function parseCardStatement(wb: XLSX.WorkBook, grp: string): Omit<CardRow
     const h = r[hi].map(norm), col = (f: (x: string) => boolean) => h.findIndex(f);
     const cD = col((x) => x === 'date' || x === 'transaction date'), cP = col((x) => x.includes('detail') || x.includes('description') || x.includes('particular'));
     const cA = col((x) => x.includes('amount')), cDC = col((x) => x === 'dr/cr' || x === 'type' || x === 'cr/dr');
-    const parsed: { d: string; p: string; ref: string; dr: number; cr: number }[] = [];
+    const parsed: { d: string; p: string; ref: string; dr: number; cr: number; pay: boolean }[] = [];
     for (const row of r.slice(hi + 1)) {
       const d = ymd(row[cD]); if (!d) continue;
       const raw = txt(row[cA]), amt = num(row[cA]); if (!amt) continue;
@@ -148,14 +148,14 @@ export function parseCardStatement(wb: XLSX.WorkBook, grp: string): Omit<CardRow
       const ref = details.match(/Ref\.?\s*No\.?\s*:?\s*([A-Za-z0-9]+)/i)?.[1] ?? '';
       const p = details.replace(/\(?\s*Ref\.?\s*No\.?\s*:?\s*[A-Za-z0-9]+\s*\)?/i, '').replace(/\s+/g, ' ').trim() || details;
       const isCr = flag.startsWith('cr');
-      // card payments received from the bank are not purchases or refunds
-      if (isCr && /payment|repayment|autopay|thank you|bbps/i.test(details)) continue;
-      parsed.push({ d, p, ref, dr: isCr ? 0 : Math.abs(amt), cr: isCr ? Math.abs(amt) : 0 });
+      // card payments received from the bank are kept (flagged), so the statement lists every line; they are not purchases or refunds
+      const pay = isCr && /payment|repayment|autopay|thank you|bbps/i.test(details);
+      parsed.push({ d, p, ref, dr: isCr ? 0 : Math.abs(amt), cr: isCr ? Math.abs(amt) : 0, pay });
     }
     if (!parsed.length) return [];
     const last = parsed.map((x) => x.d).sort().pop()!;
     const g = grp || `YESBANK-${MON[+last.slice(5, 7) - 1]}${last.slice(0, 4)}`;
-    return parsed.map((x) => ({ d: x.d, p: x.p, dr: x.dr, cr: x.cr, grp: g, dedupe: `yes|${x.d}|${x.ref || x.p}|${x.dr}|${x.cr}` }));
+    return parsed.map((x) => ({ d: x.d, p: x.p, dr: x.dr, cr: x.cr, grp: g, pay: x.pay, dedupe: `yes|${x.d}|${x.ref || x.p}|${x.dr}|${x.cr}` }));
   }
   return null;
 }
