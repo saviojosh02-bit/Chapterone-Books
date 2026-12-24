@@ -1046,3 +1046,12 @@ a.rv-kc{transition:transform .12s,box-shadow .12s}a.rv-kc:hover{transform:transl
 .fc.off .fc-foot em{color:#6A7488;background:#F2F4F9;border-radius:99px;padding:5px 12px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
 .fc.off .fc-art{filter:saturate(.7) brightness(1)}
 .fc.on .fc-foot em i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#2A5BD6;color:#fff;margin-left:6px;font-style:normal}
+
+/* Finance: sections as pills across the top (no left rail) */
+.frame.wr:has(.tn-fin){grid-template-columns:minmax(0,1fr)}
+.wr .tn.tn-fin{justify-content:space-between;gap:16px;padding:2px 0 16px;flex-wrap:nowrap}
+.wr .tn-fin .tn-nav{margin:0;flex:1;justify-content:center;flex-wrap:wrap}
+.wr .tn-fin .tn-act{position:static;margin:0;flex:none}
+.tn-fin .tn-logo{flex:none}
+@media (max-width:1100px){.wr .tn.tn-fin{flex-wrap:wrap}.wr .tn-fin .tn-nav{order:3;width:100%;flex:none;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}}
+.tn-fin .tn-logo{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#172F82,#13296F);box-shadow:none}.tn-fin .tn-logo img{width:42px}
