@@ -491,11 +491,11 @@ function expenses(){S.esrc=S.esrc||'all';
   const lack=cats.filter(m=>!done(m));
   const mapNote=lack.length?`<div class="note6 xmap">Mapping is not finished for ${lack.length} month${lack.length===1?'':'s'}, so these figures leave out what is not mapped yet. Click a “to map” tag to open those transactions in Banking.<span class="xnb"><button class="b6 ghost sm${S.edone?' blu':''}" type="button" data-edone="1" aria-pressed="${!!S.edone}">${S.edone?'Showing fully mapped months only':'Show fully mapped months only'}</button>${startBtn().replace('class="btn"','class="b6 sm"')}</span></div>`:'';
   // ----- payroll table (operating only): every register column, then the bank payments that settle it
-  const pms=[...new Set(PAY.filter(p=>p.fy==='FY26-27'&&inP(p.m)).map(p=>p.m))].sort();
+  const pms=[...new Set([...PAY.filter(p=>p.fy==='FY26-27'&&inP(p.m)).map(p=>p.m),...cats.flatMap(m=>[...(pfor[m]||[])])])].filter(m=>PAY.some(p=>p.m===m)).sort();
   const stat=cat=>all.filter(l=>l.k==='stat'&&l.cat===cat),tdsL=stat('TDS Payment'),pfL=stat('PF / ESI Payment');
   const sp=(L,m)=>{const x=L.filter(l=>l.sam===m);return {a:sum(x,l=>l.amt),cm:x.map(l=>l.cm).filter(Boolean).sort()[0]}};
-  const pRow=m=>{const r=PAY.filter(p=>p.fy==='FY26-27'&&p.m===m),f=k=>sum(r,p=>+p[k]||0),gross=f('gross'),retCash=sum(r,p=>p.rett==='CTC Provision'?0:(+p.ret||0)),calc=gross-f('oded')-f('tds')-retCash-f('epf')-f('pt')-f('lwf')-f('oc')-f('hold')-f('adv')-f('fnf')+f('rel'),srcCtc=r.some(p=>p.ctc);
-    const nb=r.filter(p=>p.bank),notes=[...new Set([...nb.map(p=>(ALLOC[p.bank]&&ALLOC[p.bank].note)||''),...r.map(p=>p.rem||'')].map(x=>String(x).trim()).filter(x=>x&&x!=='x'))];
+  const pRow=m=>{const r=PAY.filter(p=>p.m===m),f=k=>sum(r,p=>+p[k]||0),gross=f('gross'),retCash=sum(r,p=>p.rett==='CTC Provision'?0:(+p.ret||0)),calc=gross-f('oded')-f('tds')-retCash-f('epf')-f('pt')-f('lwf')-f('oc')-f('hold')-f('adv')-f('fnf')+f('rel'),srcCtc=r.some(p=>p.ctc);
+    const nb=r.filter(p=>p.bank),notes=[...new Set([...nb.map(p=>(ALLOC[p.bank]&&ALLOC[p.bank].note)||''),...r.map(p=>p.rem||''),...r.map(p=>FLAGS['pay:'+p.id]&&FLAGS['pay:'+p.id]!=='(no note)'?`⚑ ${p.name}: ${FLAGS['pay:'+p.id]}`:'')].map(x=>String(x).trim()).filter(x=>x&&x!=='x'))];
     return {m,n:new Set(r.map(p=>p.sid)).size,gross,erpf:f('erpf'),ctc:sum(r,ctcOf),srcCtc,oded:f('oded'),tds:f('tds'),ret:f('ret'),epf:f('epf'),pt:f('pt'),lwf:f('lwf'),oc:f('oc'),hold:f('hold'),adv:f('adv'),rel:f('rel'),net:calc,calc,paid:sum(r,payPaid),lk:nb.length,cnt:r.length,dates:[...new Set(nb.map(p=>BANK[p.bank-1].d))].sort(),notes}};
   const PR=pms.map(pRow),PT=f=>sum(PR,f),pp=(a,b)=>b?pct(a/b):'—';
   const payHtml=nonS||S.esrc==='card'?'':`<div class="sec6"><div class="sec6h"><h2>Payroll</h2></div>
