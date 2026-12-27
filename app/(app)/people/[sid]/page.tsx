@@ -4,6 +4,9 @@ import { sql } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { FIELDS, forViewer, inr, initials, monthLabel, dateLabel, fyOf, type Employee } from '@/lib/people';
 import EmployeeEdit from '@/components/people/EmployeeEdit';
+import ConfigCard from '@/components/payroll/ConfigCard';
+import { loadConfs, loadPolicies, loadRules } from '@/lib/payentryDb';
+import { agreedGross, deriveEntry, matchRule, resolvePay, BLANK_IN } from '@/lib/payentry';
 
 export const dynamic = 'force-dynamic';
 type Slip = { m: string; fy: string; bu: string | null; gross: number; tds: number; ret: number; pf: number; other: number; net: number; rel: number; pst: string | null };
@@ -20,6 +23,13 @@ export default async function Profile({ params, searchParams }: { params: Promis
       (COALESCE((data->>'lwf')::numeric,0) + COALESCE((data->>'oded')::numeric,0))::float AS other,
       COALESCE((data->>'net')::numeric,0)::float AS net, COALESCE((data->>'rel')::numeric,0)::float AS rel, data->>'pst' AS pst
     FROM fin_payslip WHERE sid = ${sid} ORDER BY m DESC`;
+  const pc = admin ? await (async () => {
+    const [rules, confs, pols] = [await loadRules(), await loadConfs(), await loadPolicies()]; const raw = confs.get(sid), rp = resolvePay(raw, matchRule(row.role, rules), pols);
+    const s = deriveEntry(row, new Date().toISOString().slice(0, 7), rp.conf, rp.rule, { ...BLANK_IN });
+    const g = agreedGross(rp.conf, rp.rule);
+    return { conf: raw ?? null, rolePolicy: rp.rule?.policy ?? '', policies: pols.filter((p) => p.active).map((p) => p.name), summary: { rule: rp.rule ? `${rp.rule.designation} (${rp.rule.code})` : '', policy: rp.policyName, gross: g, net: g == null ? null : s.net, ctc: g == null ? null : s.ctc, flags: s.flags.filter((f) => f !== 'Inactive in employee master'),
+      items: [['TDS', s.tds_pct ? `${s.tds_pct * 100}%` : 'None'], ['Retention', rp.rule?.ret_app ? `${rp.rule.ret_pct * 100}% · ${s.ret_treat}` : 'None'], ['PF (employee / employer)', `₹${s.epf} / ₹${s.erpf}`], ['Prof. tax / LWF', `₹${s.pt} / ₹${s.lwf}`]] as [string, string][] } };
+  })() : null;
   const tabs = [['general', 'General'], ['payroll', 'Payroll'], ['retention', 'Retention'], ...(admin ? [['bank', 'Bank & ID']] : [])];
   const cur = fyOf(new Date().toISOString().slice(0, 7));
   const fyNow = slips.some((s) => s.fy === cur) ? cur : slips[0]?.fy ?? cur;
@@ -56,6 +66,7 @@ export default async function Profile({ params, searchParams }: { params: Promis
       {tab === 'general' && <div className="ppl-cols">{grid('personal', 'Personal')}{grid('contact', 'Contact')}{grid('work', 'Work')}</div>}
 
       {tab === 'payroll' && <>
+        {pc && <ConfigCard sid={sid} conf={pc.conf ? { ...pc.conf } : null} rolePolicy={pc.rolePolicy} policies={pc.policies} summary={pc.summary} />}
         <div className="ppl-stats">
           <div className="ppl-stat"><span>Net paid · {fyNow}</span><b>{inr(sum(ytd, 'net'))}</b><small>{ytd.length} payslips</small></div>
           <div className="ppl-stat"><span>Average net</span><b>{last12.length ? inr(sum(last12, 'net') / last12.length) : '–'}</b><small>last {last12.length} payslips</small></div>

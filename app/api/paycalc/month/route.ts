@@ -3,6 +3,7 @@ import { sql } from '@/lib/db';
 import { apiUser, handler, HttpError, audit } from '@/lib/auth';
 import { MONTH_RE } from '@/lib/paycalc';
 import { monthState, startMonth } from '@/lib/paycalcDb';
+import { syncEntry } from '@/lib/payentryDb';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,8 +21,10 @@ export const POST = handler(async (req) => {
   if (!st) throw new HttpError(404, 'That month has not been started');
   if (action === 'approve-drafts') {
     if (st !== 'Open') throw new HttpError(409, 'Month is closed');
-    const r = await sql`UPDATE pay_calc SET status = 'Approved', updated_at = now(), updated_by = ${u.id} WHERE month = ${month} AND status = 'Draft'`;
-    await audit(u.id, 'paycalc.approve-drafts', { month, rows: r.count });
+    const r = await sql`UPDATE pay_calc SET status = 'Approved', updated_at = now(), updated_by = ${u.id} WHERE month = ${month} AND status = 'Draft' RETURNING sid`;
+    const made = new Set(r.map((x) => x.sid as string));
+    for (const sid of made) await syncEntry(month, sid, u.id);
+    await audit(u.id, 'paycalc.approve-drafts', { month, rows: r.count, entries: made.size });
     return NextResponse.json({ ok: true, rows: r.count });
   }
   if (action === 'close') {

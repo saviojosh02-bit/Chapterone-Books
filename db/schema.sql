@@ -381,6 +381,68 @@ CREATE TABLE IF NOT EXISTS fin_payslip (
 );
 CREATE INDEX IF NOT EXISTS fin_payslip_m_idx ON fin_payslip (m);
 
+
+-- Payroll rule master, per-employee payroll configuration (the current pay agreement) and the monthly payroll entry.
+CREATE TABLE IF NOT EXISTS pay_rule (
+  designation text PRIMARY KEY, code text NOT NULL DEFAULT '', guidance text NOT NULL DEFAULT '', basis text NOT NULL DEFAULT '',
+  base_pay numeric(12,2), hra numeric(8,4) NOT NULL DEFAULT 0, sa numeric(8,4) NOT NULL DEFAULT 0, na numeric(8,4) NOT NULL DEFAULT 0,
+  tds_app boolean NOT NULL DEFAULT false, tds_pct numeric(8,4) NOT NULL DEFAULT 0, tds_basis text NOT NULL DEFAULT '',
+  ret_app boolean NOT NULL DEFAULT false, ret_pct numeric(8,4) NOT NULL DEFAULT 0, ret_basis text NOT NULL DEFAULT '',
+  epf numeric(12,2) NOT NULL DEFAULT 0, erpf numeric(12,2) NOT NULL DEFAULT 0, pt numeric(12,2) NOT NULL DEFAULT 0, lwf numeric(12,2) NOT NULL DEFAULT 0,
+  source text NOT NULL DEFAULT '', notes text NOT NULL DEFAULT '', sort serial
+);
+CREATE TABLE IF NOT EXISTS pay_conf (
+  sid text PRIMARY KEY, structure text NOT NULL DEFAULT '', basis text NOT NULL DEFAULT '', base numeric(12,2), fixed_gross numeric(12,2),
+  eff date NOT NULL DEFAULT '2026-08-01', updated_at timestamptz NOT NULL DEFAULT now(), updated_by int REFERENCES users(id)
+);
+-- Pay policies (handbook structures). Each role points to a policy; a person may override it. HRA/SA/NA left empty use the role's rule values.
+CREATE TABLE IF NOT EXISTS pay_policy (
+  name text PRIMARY KEY, structure text NOT NULL, hra numeric(8,4), sa numeric(8,4), na numeric(8,4), notes text NOT NULL DEFAULT '', active boolean NOT NULL DEFAULT true, sort serial
+);
+INSERT INTO pay_policy (name, structure, notes) VALUES
+ ('Handbook CTC','Handbook CTC','Employees on the CTC handbook: gross = base pay plus HRA, special and network allowance from the role rule; retention is a CTC provision.'),
+ ('Fixed Monthly Gross','Fixed Monthly Gross','Fixed monthly gross agreed for the role or person, under the handbook.'),
+ ('Variable / Rate','Variable / Rate','Common structure for part-time and rate-based pay: gross is the monthly calculation total.'),
+ ('Variable / Commission','Variable / Commission','Commission-based pay: gross is the monthly calculation total.'),
+ ('Custom / Review','Custom / Review','Needs manual review each month.')
+ON CONFLICT (name) DO NOTHING;
+ALTER TABLE pay_rule ADD COLUMN IF NOT EXISTS policy text NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS pay_entry (
+  month text NOT NULL, sid text NOT NULL, status text NOT NULL DEFAULT 'Draft', pay_status text NOT NULL DEFAULT 'Pending',
+  data jsonb NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL DEFAULT now(), updated_by int REFERENCES users(id),
+  PRIMARY KEY (month, sid)
+);
+INSERT INTO pay_rule (code,designation,guidance,basis,base_pay,hra,sa,na,tds_app,tds_pct,tds_basis,ret_app,ret_pct,ret_basis,epf,erpf,pt,lwf,source,notes) VALUES
+('FT TUTOR','Full Time Tutor','Employee','Monthly',16000,0.15,0.36,0.035,false,0,'',true,0.08,'Base Pay',0,0,0,50,'CTC Handbook',''),
+('JAO','Junior Academic Officer','Employee','Monthly',17600,0.15,0.36,0.035,false,0,'',true,0.08,'Base Pay',0,0,0,50,'CTC Handbook',''),
+('AO','Academic Officer','Employee','Monthly',18000,0.2,0.4,0.0667,false,0,'',false,0,'Base Pay',2160,2160,0,50,'CTC Handbook',''),
+('SAO','Senior Academic Officer','Employee','Monthly',20340,0.2,0.4,0.0667,false,0,'',false,0,'Base Pay',2440.8,2440.8,0,50,'CTC Handbook',''),
+('CAO','Chief Academic Officer','Employee','Monthly',25500,0.2,0.4,0.0667,false,0,'',false,0,'Base Pay',3060,3060,0,50,'CTC Handbook',''),
+('PT TUTOR','Part Time Tutor','Contractor / Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',true,0.04,'Gross / Eligible Pay',0,0,0,0,'Internal Finance Rule',''),
+('PT TUTOR','Part Timer','Contractor / Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',true,0.04,'Gross / Eligible Pay',0,0,0,0,'Internal Finance Rule',''),
+('PT TUTOR','Part Time','Contractor / Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('CEO TDS','Chief Executive Officer','Partner / Employee','Monthly',NULL,0,0,0,true,0.1,'Gross / Eligible Payroll Amount',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Chief Operating Officer','Employee','Monthly',NULL,0,0,0,false,0,'',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Chief Finance Officer','Employee','Monthly',NULL,0,0,0,false,0,'',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Chief Technical officer','Employee','Monthly',NULL,0,0,0,false,0,'',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Sales','Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Marketing','Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Technical','Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('INTERNAL','Operations','Partner / Employee','Per Class / Rate',NULL,0,0,0,true,0,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule',''),
+('JAO 2','Junior Academic Officer PT','Contractor / Employee','Per Class / Rate',NULL,0,0,0,true,0.01,'Gross / Eligible Pay',true,0.04,'Gross / Eligible Pay',0,0,0,0,'Internal Finance Rule',''),
+('FT TUTOR','Full Time Tutor PF','Employee','Monthly',14899.71,0.15,0.36,0.035,false,0,'',true,0.08,'Base Pay',0,0,0,50,'CTC Handbook',''),
+('FT TUTOR','Full Time Probation','Employee','Per Class / Rate',10000,0,0,0,false,0,'',false,0,'',0,0,0,50,'CTC Handbook',''),
+('INTERNAL','Technical Head','Employee','Per Class / Rate',NULL,0,0,0,true,0,'Gross / Eligible Pay',false,0,'',0,0,0,0,'Internal Finance Rule','')
+ON CONFLICT (designation) DO NOTHING;
+UPDATE pay_rule SET policy = CASE designation
+  WHEN 'Full Time Tutor' THEN 'Handbook CTC' WHEN 'Junior Academic Officer' THEN 'Handbook CTC' WHEN 'Academic Officer' THEN 'Handbook CTC' WHEN 'Senior Academic Officer' THEN 'Handbook CTC'
+  WHEN 'Chief Academic Officer' THEN 'Handbook CTC' WHEN 'Full Time Tutor PF' THEN 'Handbook CTC'
+  WHEN 'Chief Executive Officer' THEN 'Fixed Monthly Gross' WHEN 'Chief Operating Officer' THEN 'Fixed Monthly Gross' WHEN 'Chief Finance Officer' THEN 'Fixed Monthly Gross' WHEN 'Chief Technical officer' THEN 'Fixed Monthly Gross'
+  WHEN 'Marketing' THEN 'Fixed Monthly Gross' WHEN 'Technical' THEN 'Fixed Monthly Gross' WHEN 'Technical Head' THEN 'Fixed Monthly Gross'
+  WHEN 'Sales' THEN 'Variable / Commission'
+  ELSE 'Variable / Rate' END WHERE policy = '';
+
 -- Security: when hosted on Supabase, the public anon/authenticated roles can reach the
 -- public schema through the Data API. Enable RLS (no policies = no access) and revoke grants.
 -- The app connects as the table owner, which is unaffected.

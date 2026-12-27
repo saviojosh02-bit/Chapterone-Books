@@ -3,6 +3,7 @@ import { sql } from '@/lib/db';
 import { apiUser, handler, HttpError, audit } from '@/lib/auth';
 import { BLANK, CALC_STATUSES, GROUPS, MONTH_RE, PAID, monthName, type RowData } from '@/lib/paycalc';
 import { allRates, requireOpen, withCalc } from '@/lib/paycalcDb';
+import { syncEntry } from '@/lib/payentryDb';
 
 export const dynamic = 'force-dynamic';
 const NUM = ['rate', 'hours', 'batch', 'demo', 'half', 'other', 'base', 'gross', 'bonus', 'ctc'] as const;
@@ -34,6 +35,10 @@ export const PATCH = handler(async (req) => {
     }
   }
   const status = b.status ?? cur.status, paid = b.paid ?? cur.paid;
+  if (cur.status === 'Approved' && status !== 'Approved') {
+    const [en] = await sql<{ status: string }[]>`SELECT status FROM pay_entry WHERE month = ${month} AND sid = ${sid}`;
+    if (en?.status === 'Approved') throw new HttpError(409, "This person's payroll entry is already approved. Reopen it in Monthly payroll entry first.");
+  }
   if (!(CALC_STATUSES as readonly string[]).includes(status)) throw new HttpError(400, 'Pick a status from the list');
   if (!(PAID as readonly string[]).includes(paid)) throw new HttpError(400, 'Bad paid status');
   const rates = await allRates();
@@ -59,6 +64,8 @@ export const PATCH = handler(async (req) => {
       notes.push(`Rate saved to the employee database from ${monthName(month)} onwards`);
     }
   }
+  // Approving (or un-approving) a calculation row creates, refreshes or removes this person's draft payroll entry.
+  if (status === 'Approved' || cur.status === 'Approved') { const n = await syncEntry(month, sid, u.id); if (n) notes.push(n); else if (status === 'Approved' && cur.status !== 'Approved') notes.push('Payroll entry created in Monthly payroll entry'); }
   return NextResponse.json({ ok: true, calc: out.calc, status, paid, notes });
 });
 

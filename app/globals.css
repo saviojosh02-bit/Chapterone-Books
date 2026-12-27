@@ -1136,3 +1136,6 @@ span.pc-st { display: inline-block; }
 .pc-plain td, .pc-plain th { white-space: nowrap; } .pc-plain tfoot td { font-weight: 700; border-top: 1px solid #E4E7EE; }
 .pc-chart { width: 100%; max-width: 760px; height: auto; display: block; }
 .pc-legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 4px 0 14px; } .pc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.pc-cfg{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.pc-cfg label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted,#6b7280)}
+.pc-cfg input,.pc-cfg select{padding:6px 8px;border:1px solid var(--line,#e3e6ee);border-radius:8px;font:inherit;min-width:120px}
