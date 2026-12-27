@@ -562,3 +562,15 @@ CREATE TABLE IF NOT EXISTS ins_history (
   j_country jsonb NOT NULL DEFAULT '{}', j_vertical jsonb NOT NULL DEFAULT '{}', c_country jsonb NOT NULL DEFAULT '{}', c_vertical jsonb NOT NULL DEFAULT '{}',
   active int, source text NOT NULL DEFAULT '', saved_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- People module: the employee master (one row per person, keyed by staff ID). Work type, role and business unit are
+-- compulsory for anyone who is Active. Everything else sits in `data`; PAN, Aadhaar, bank, UAN, ESI and date of birth are shown to admins only.
+CREATE TABLE IF NOT EXISTS fin_employee (
+  sid text PRIMARY KEY, name text NOT NULL,
+  status text NOT NULL DEFAULT 'Active' CHECK (status IN ('Active','Inactive')),
+  work_type text NOT NULL DEFAULT '', role text NOT NULL DEFAULT '', bu text NOT NULL DEFAULT '',
+  data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now(), updated_by int REFERENCES users(id),
+  CONSTRAINT fin_employee_core_chk CHECK (status = 'Inactive' OR (work_type <> '' AND role <> '' AND bu <> ''))
+);
+CREATE INDEX IF NOT EXISTS fin_employee_status_idx ON fin_employee (status);

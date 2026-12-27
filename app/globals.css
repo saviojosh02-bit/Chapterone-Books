@@ -1055,3 +1055,45 @@ a.rv-kc{transition:transform .12s,box-shadow .12s}a.rv-kc:hover{transform:transl
 .tn-fin .tn-logo{flex:none}
 @media (max-width:1100px){.wr .tn.tn-fin{flex-wrap:wrap}.wr .tn-fin .tn-nav{order:3;width:100%;flex:none;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}}
 .tn-fin .tn-logo{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#172F82,#13296F);box-shadow:none}.tn-fin .tn-logo img{width:42px}
+
+/* ---------- People: employee database ---------- */
+.ppl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ppl-stat { background: #fff; border-radius: 22px; padding: 16px 20px; display: flex; flex-direction: column; gap: 2px; }
+.ppl-stat span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ppl-stat b { font-size: 26px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
+.ppl-stat small { font-size: 11.5px; color: var(--muted); }
+.ppl-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.ppl-filters input, .ppl-filters select, .ppl-form input, .ppl-form select, .ppl-form textarea { font: inherit; font-size: 13px; height: 36px; padding: 0 12px; border: 1px solid #d5dae4; border-radius: 10px; background: #fff; min-width: 0; }
+.ppl-filters input { width: 260px; max-width: 100%; }
+.ppl-form textarea { height: auto; padding: 8px 12px; resize: vertical; }
+.ppl-bu { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ppl-bu a { padding: 5px 12px; border-radius: 99px; background: #F2F4F8; color: var(--ink-2); font-weight: 600; font-size: 12.5px; text-decoration: none; }
+.ppl-bu a b { color: var(--navy); margin-left: 4px; }
+.ppl-bu a.on { background: var(--navy); color: #fff; } .ppl-bu a.on b { color: #fff; }
+.ppl-t { width: 100%; border-collapse: collapse; }
+.ppl-t th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 12px; background: #F6F7FA; white-space: nowrap; }
+.ppl-t th:first-child { border-radius: 12px 0 0 12px; } .ppl-t th:last-child { border-radius: 0 12px 12px 0; }
+.ppl-t td { padding: 11px 12px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+.ppl-t tr:hover td { background: #FAFBFD; }
+.ppl-who { display: flex; align-items: center; gap: 10px; text-decoration: none !important; color: var(--ink); }
+.ppl-who b { display: block; font-weight: 600; line-height: 1.2; } .ppl-who small { color: var(--muted); font-size: 11.5px; }
+.ppl-av { width: 34px; height: 34px; border-radius: 50%; background: var(--navy-50); color: var(--navy); font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ppl-av.big { width: 56px; height: 56px; font-size: 18px; }
+.ppl-crumb { margin: 0 0 10px; font-weight: 600; font-size: 13px; }
+.ppl-head { position: relative; margin-bottom: 14px; }
+.ppl-hl { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ppl-hl h1 { font-size: 22px; }
+.ppl-edit { position: absolute; top: 18px; right: 20px; }
+.ppl-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin-top: 16px; background: #F6F7FA; border-radius: 16px; }
+.ppl-meta div { padding: 12px 18px; display: flex; flex-direction: column; } .ppl-meta div + div { border-left: 1px solid #E4E7EE; }
+.ppl-meta span { font-size: 11.5px; color: var(--muted); font-weight: 600; } .ppl-meta b { font-weight: 600; }
+.ppl-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.ppl-cols .card + .card { margin-top: 0; }
+.ppl-box h3 { margin-bottom: 12px; font-size: 14px; }
+.ppl-dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.ppl-dl div.wide { grid-column: 1 / -1; }
+.ppl-dl dt { font-size: 11.5px; color: var(--muted); font-weight: 600; } .ppl-dl dd { margin: 1px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.ppl-modal { position: fixed; inset: 0; background: rgba(15, 25, 60, .45); z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.ppl-sheet { background: #fff; border-radius: 22px; padding: 22px 24px; width: min(860px, 100%); max-height: 90vh; overflow: auto; }
+.ppl-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 6px 0 16px; }
+.ppl-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); } .ppl-form label.wide { grid-column: 1 / -1; }
