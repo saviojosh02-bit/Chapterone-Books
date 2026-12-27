@@ -4,41 +4,49 @@ import { useRouter } from 'next/navigation';
 import { CALC_STATUSES, derive, fmt, fmtS, monthName, type Alloc, type Calc, type Rates, type RowData } from '@/lib/paycalc';
 
 export type GridRow = { sid: string; grp: string; status: string; paid: string; data: RowData };
-type Props = { month: string; grp: string; rows: GridRow[]; rates: Rates; locs: { loc: string; project: string }[]; addable: { sid: string; name: string }[]; editable: boolean };
+type Props = { month: string; grp: string; rows: GridRow[]; rates: Rates; locs: { loc: string; project: string }[]; addable: { sid: string; name: string }[]; roles: string[]; editable: boolean };
 const NUMCOLS = ['hours', 'batch', 'demo', 'half', 'other', 'base', 'bonus'] as const;
 
-export default function CalcGrid({ month, grp, rows: initial, rates, locs, addable, editable }: Props) {
+export default function CalcGrid({ month, grp, rows: initial, rates, locs, addable, roles, editable }: Props) {
   const router = useRouter();
   const [rows, setRows] = useState(initial);
-  const [saving, setSaving] = useState(0), [err, setErr] = useState('');
+  const [saving, setSaving] = useState(0), [err, setErr] = useState(''), [note, setNote] = useState(''), [savedAt, setSavedAt] = useState('');
   const [allocFor, setAllocFor] = useState<string | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   useEffect(() => setRows(initial), [initial]);
   const chap = grp === 'Chapterone';
   const rk = (r: GridRow) => r.sid + '|' + r.grp;
 
-  const pending = useRef<Record<string, { data: Partial<RowData>; status?: string }>>({});
-  function save(r: GridRow, body: { data?: Partial<RowData>; status?: string }) {
-    const k = rk(r);
-    const p = pending.current[k] ?? { data: {} };
-    pending.current[k] = { data: { ...p.data, ...(body.data ?? {}) }, status: body.status ?? p.status };
-    clearTimeout(timers.current[k]);
-    timers.current[k] = setTimeout(async () => {
-      const send = pending.current[k]; delete pending.current[k];
-      setSaving((n) => n + 1); setErr('');
-      const res = await fetch('/api/paycalc/row', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ month, sid: r.sid, grp: r.grp, ...send }) });
-      setSaving((n) => n - 1);
-      if (!res.ok) setErr((await res.json().catch(() => ({}))).error ?? 'Could not save, refresh and try again');
-    }, 450);
+  const pending = useRef<Record<string, { sid: string; grp: string; data: Partial<RowData>; status?: string }>>({});
+  async function send(k: string) {
+    const p = pending.current[k]; if (!p) return;
+    delete pending.current[k]; clearTimeout(timers.current[k]);
+    setSaving((n) => n + 1); setErr('');
+    const res = await fetch('/api/paycalc/row', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ month, sid: p.sid, grp: p.grp, data: p.data, status: p.status }) });
+    setSaving((n) => n - 1);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { setErr(j.error ?? 'Could not save, refresh and try again'); return; }
+    setSavedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }));
+    if (j.notes?.length) setNote(j.notes.join(' · '));
   }
-  function edit(r: GridRow, patch: Partial<RowData>) {
+  function save(r: GridRow, body: { data?: Partial<RowData>; status?: string }, now = false) {
+    const k = rk(r);
+    const p = pending.current[k] ?? { sid: r.sid, grp: r.grp, data: {} };
+    pending.current[k] = { ...p, data: { ...p.data, ...(body.data ?? {}) }, status: body.status ?? p.status };
+    clearTimeout(timers.current[k]);
+    if (now) void send(k); else timers.current[k] = setTimeout(() => void send(k), 450);
+  }
+  /** The Save button: send every change still waiting, then confirm. */
+  async function saveAll() { await Promise.all(Object.keys(pending.current).map((k) => send(k))); setSavedAt(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })); router.refresh(); }
+  useEffect(() => { const h = (e: BeforeUnloadEvent) => { if (Object.keys(pending.current).length) { e.preventDefault(); } }; window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, []);
+  function edit(r: GridRow, patch: Partial<RowData>, now = false) {
     const data = { ...r.data, ...patch }; data.calc = derive(data, r.grp, rates);
     setRows((all) => all.map((x) => (rk(x) === rk(r) ? { ...x, data } : x)));
-    save(r, { data: patch });
+    save(r, { data: patch }, now);
   }
   function setStatus(r: GridRow, status: string) {
     setRows((all) => all.map((x) => (rk(x) === rk(r) ? { ...x, status } : x)));
-    save(r, { status });
+    save(r, { status }, true);
   }
   async function add(sid: string) {
     if (!sid) return;
@@ -60,7 +68,8 @@ export default function CalcGrid({ month, grp, rows: initial, rates, locs, addab
   }, [rows, rates]);
 
   const ro = !editable;
-  const num = (r: GridRow, k: keyof RowData, w = 64) => ro ? <span className="pc-n">{fmt(Number(r.data[k]))}</span> :
+  const lk = (r: GridRow) => ro || r.status === 'Approved';
+  const num = (r: GridRow, k: keyof RowData, w = 64) => lk(r) ? <span className="pc-n">{fmt(Number(r.data[k]))}</span> :
     <input className="pc-in" style={{ width: w }} inputMode="decimal" value={Number(r.data[k]) ? String(r.data[k]) : ''} onChange={(e) => { const v = e.target.value.replace(/[^0-9.\-]/g, ''); edit(r, { [k]: v === '' || v === '-' ? 0 : Number(v) } as never); }} />;
   const sorted = rows;
   const cur = rows.find((r) => rk(r) === allocFor) ?? null;
@@ -71,13 +80,16 @@ export default function CalcGrid({ month, grp, rows: initial, rates, locs, addab
       <div className="pc-bar">
         <div className="pc-rates">
           {!chap && <><span>Batch rate <b>₹{rates.batch}</b></span><span>Demo rate <b>₹{rates.demo}</b></span><span>Half-pay rate <b>₹{rates.half}</b></span></>}
-          <span className="pc-save">{err ? <em style={{ color: 'var(--bad)' }}>{err}</em> : saving > 0 ? 'Saving…' : editable ? 'All changes saved' : 'View only'}</span>
+          <span className="pc-save">{err ? <em style={{ color: 'var(--bad)' }}>{err}</em> : saving > 0 ? 'Saving…' : editable ? (savedAt ? `Saved at ${savedAt}` : 'All changes saved') : 'View only'}</span>
+          {note && <span className="small" style={{ color: 'var(--ok, #1a7f4b)' }}>{note}</span>}
         </div>
-        {editable && addable.length > 0 && (
-          <select className="pc-add" value="" onChange={(e) => add(e.target.value)} aria-label="Add a person">
-            <option value="">+ Add a person…</option>{addable.map((a) => <option key={a.sid} value={a.sid}>{a.name} ({a.sid})</option>)}
+        {editable && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button className="btn sm" onClick={saveAll} disabled={saving > 0}>Save workings</button>
+          <select className="pc-add" value="" onChange={(e) => add(e.target.value)} aria-label="Add a person" disabled={addable.length === 0}>
+            <option value="">{addable.length ? '+ Add a person…' : 'Everyone active is already here'}</option>{addable.map((a) => <option key={a.sid} value={a.sid}>{a.name} ({a.sid})</option>)}
           </select>
-        )}
+        </div>}
+        <datalist id="pc-roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
       </div>
       <div className="pc-wrap">
         <table className="pc-t">
@@ -90,15 +102,18 @@ export default function CalcGrid({ month, grp, rows: initial, rates, locs, addab
           <tbody>
             {sorted.map((r) => {
               const d = r.data, c: Calc = d.calc ?? derive(d, r.grp, rates);
-              const grossIn = !chap && d.wt !== 'Contractor', ctcIn = d.wt === 'Employee';
+              const grossIn = !chap && d.wt !== 'Contractor', ctcIn = d.wt === 'Employee', L = lk(r);
               return (
                 <tr key={rk(r)} className={r.status === 'Declined' ? 'pc-dec' : r.status === 'Hold' ? 'pc-hold' : ''}>
-                  <td className="pc-s0">{r.sid}</td><td className="pc-s1"><b>{d.name}</b></td><td>{d.wt}</td><td className="pc-role">{d.role}</td><td>{r.grp}</td>
+                  <td className="pc-s0">{r.sid}</td><td className="pc-s1"><b>{d.name}</b></td><td>{d.wt}</td><td className="pc-role">{L ? d.role : <>
+                    <input key={d.role} list="pc-roles" className="pc-in" style={{ width: 150 }} defaultValue={d.role} title="Saved to the employee database from this month onwards" onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== d.role) edit(r, { role: v }, true); else e.target.value = d.role; }} />
+                    {/probation/i.test(d.role) && <button className="pc-x" style={{ width: 'auto', padding: '0 6px', marginLeft: 4 }} title="Probation is over" onClick={() => { const n = d.role.replace(/probation/i, 'Tutor'); if (confirm(`End probation for ${d.name}?\nRole changes from "${d.role}" to "${n}" and is saved to the employee database from ${monthName(month)} onwards.`)) edit(r, { role: n }, true); }}>End probation</button>}
+                  </>}</td><td>{r.grp}</td>
                   {chap ? <>
                     <td className="rt">{num(r, 'other', 80)}</td><td className="rt">{num(r, 'base', 84)}</td><td className="rt pc-c">{fmt(c.gross)}</td><td className="rt pc-c"><b>{fmt(c.total)}</b></td>
                   </> : <>
-                    <td>{ro ? d.subject : <input className="pc-in" style={{ width: 90 }} value={d.subject} onChange={(e) => edit(r, { subject: e.target.value })} />}</td>
-                    <td className="rt">{num(r, 'rate', 56)}</td><td className="rt">{num(r, 'hours', 56)}</td><td className="rt">{num(r, 'batch', 50)}</td>
+                    <td>{L ? d.subject : <input className="pc-in" style={{ width: 90 }} value={d.subject} onChange={(e) => edit(r, { subject: e.target.value })} />}</td>
+                    <td className="rt">{L ? <span className="pc-n">{fmt(d.rate)}</span> : <input key={d.rate} className="pc-in" style={{ width: 56 }} inputMode="decimal" defaultValue={d.rate ? String(d.rate) : ''} title="Saved to the employee database from this month onwards" onBlur={(e) => { const v = Number(e.target.value.replace(/[^0-9.]/g, '')) || 0; if (v !== d.rate) edit(r, { rate: v }, true); }} />}</td><td className="rt">{num(r, 'hours', 56)}</td><td className="rt">{num(r, 'batch', 50)}</td>
                     <td className="rt pc-c">{fmt(c.hoursTotal)}</td><td className="rt pc-c">{fmt(c.batchTotal)}</td>
                     <td className="rt">{num(r, 'demo', 50)}</td><td className="rt pc-c">{fmt(c.demoTotal)}</td>
                     <td className="rt">{num(r, 'half', 50)}</td><td className="rt pc-c">{fmt(c.halfTotal)}</td>
@@ -106,13 +121,13 @@ export default function CalcGrid({ month, grp, rows: initial, rates, locs, addab
                     <td className="rt">{grossIn ? num(r, 'gross', 80) : <span className="pc-c">{fmt(c.gross)}</span>}</td>
                     <td className="rt">{num(r, 'bonus', 64)}</td><td className="rt pc-c"><b>{fmt(c.total)}</b></td>
                   </>}
-                  <td className="rt"><button className="pc-alloc" onClick={() => setAllocFor(rk(r))} title="Split across work locations">{c.alloc ? fmt(c.alloc) : '+ add'}{d.alloc.length > 1 && <small>{d.alloc.length}</small>}</button></td>
+                  <td className="rt"><button className="pc-alloc" disabled={false} onClick={() => setAllocFor(rk(r))} title="Split across work locations">{c.alloc ? fmt(c.alloc) : '+ add'}{d.alloc.length > 1 && <small>{d.alloc.length}</small>}</button></td>
                   <td className={'rt pc-c ' + (c.leak < 0 ? 'pc-neg' : '')}>{fmtS(c.leak) === '0' ? '–' : fmtS(c.leak)}</td>
-                  <td>{editable ? <select className={'pc-st st-' + r.status} value={r.status} onChange={(e) => setStatus(r, e.target.value)}>{CALC_STATUSES.map((s) => <option key={s}>{s}</option>)}</select> : <span className={'pc-st st-' + r.status}>{r.status}{r.paid ? ' · ' + r.paid : ''}</span>}</td>
-                  <td>{ro ? d.remarks : <input className="pc-in" style={{ width: 170 }} value={d.remarks} onChange={(e) => edit(r, { remarks: e.target.value })} />}</td>
-                  <td className="rt">{ctcIn && editable ? num(r, 'ctc', 80) : <span className="pc-c">{fmt(c.ctc)}</span>}</td>
+                  <td>{editable && r.status === 'Approved' ? <><span className="pc-st st-Approved">Approved</span> <button className="pc-x" style={{ width: 'auto', padding: '0 6px' }} onClick={() => setStatus(r, 'Draft')} title="Reopen this row to change it">Edit</button></> : editable ? <select className={'pc-st st-' + r.status} value={r.status} onChange={(e) => setStatus(r, e.target.value)}>{CALC_STATUSES.map((s) => <option key={s}>{s}</option>)}</select> : <span className={'pc-st st-' + r.status}>{r.status}{r.paid ? ' · ' + r.paid : ''}</span>}</td>
+                  <td>{L ? d.remarks : <input className="pc-in" style={{ width: 170 }} value={d.remarks} onChange={(e) => edit(r, { remarks: e.target.value })} />}</td>
+                  <td className="rt">{ctcIn && !L ? num(r, 'ctc', 80) : <span className="pc-c">{fmt(c.ctc)}</span>}</td>
                   <td className="pc-mo">{monthName(month)}</td>
-                  {editable && <td><button className="pc-x" onClick={() => remove(r)} title="Remove from this month" aria-label={`Remove ${d.name}`}>×</button></td>}
+                  {editable && <td>{!L && <button className="pc-x" onClick={() => remove(r)} title="Remove from this month" aria-label={`Remove ${d.name}`}>×</button>}</td>}
                 </tr>
               );
             })}
@@ -126,7 +141,7 @@ export default function CalcGrid({ month, grp, rows: initial, rates, locs, addab
           </tr></tfoot>
         </table>
       </div>
-      {cur && <AllocModal row={cur} locs={locs} editable={editable} onClose={() => setAllocFor(null)} onSave={(alloc) => { edit(cur, { alloc }); setAllocFor(null); }} />}
+      {cur && <AllocModal row={cur} locs={locs} editable={editable && cur.status !== 'Approved'} onClose={() => setAllocFor(null)} onSave={(alloc) => { edit(cur, { alloc }); setAllocFor(null); }} />}
     </div>
   );
 }

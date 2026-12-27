@@ -26,6 +26,7 @@ export default async function Calc({ searchParams }: { searchParams: Promise<{ m
   const here = new Set(rows.filter((r) => r.grp === grp).map((r) => r.sid));
   const emps = state === 'Open' && admin ? await sql<{ sid: string; name: string; bu: string }[]>`SELECT sid, name, bu FROM fin_employee WHERE status = 'Active' ORDER BY name` : [];
   const addable = emps.filter((e) => !here.has(e.sid) && (e.bu === grp || (e.bu === 'Connectadot + Artico' && (grp === 'Connectadot' || grp === 'Artico')))).map(({ sid, name }) => ({ sid, name }));
+  const roles = [...new Set((await sql<{ role: string }[]>`SELECT DISTINCT role FROM fin_employee WHERE role <> '' ORDER BY role`).map((r) => r.role))];
   const drafts = rows.filter((r) => r.status === 'Draft').length;
   const href = (o: Record<string, string>) => '/paycalc?' + new URLSearchParams({ month, grp, ...o }).toString();
   const picker = [...new Set([...months.map((m) => m.month), month])].sort().reverse();
@@ -45,12 +46,12 @@ export default async function Calc({ searchParams }: { searchParams: Promise<{ m
           <span className={'pc-pill ' + (state === 'Open' ? 'open' : state === 'Closed' ? 'closed' : 'new')}>{state ?? 'Not started'}</span>
           {state === 'Open' && <span className="small muted">{drafts ? `${drafts} still in Draft` : 'Everything is decided'} · rows carry forward from {monthName(months.find((m) => m.month < month)?.month ?? month)}</span>}
         </div>
-        {!state && <p className="muted" style={{ margin: '18px 4px' }}>{monthName(month)} has not been started. Starting it carries the active roster forward from the previous month, with each person&apos;s rate, fixed gross, CTC and work allocation. You then enter the hours.</p>}
+        {!state && <p className="muted" style={{ margin: '18px 4px' }}>{monthName(month)} has not been started. Starting it carries the active roster forward from the previous month, with each person&apos;s rate, fixed gross and CTC. Work locations start empty and are entered fresh each month, along with the hours.</p>}
         {summaryOnly && <p className="muted" style={{ margin: '18px 4px' }}>{monthName(month)} was loaded from history as group totals only, so there are no per-person rows. See it on the Dashboard.</p>}
         {state && !summaryOnly && <>
           <div className="ppl-bu pc-tabs">{GROUPS.map((g) => <Link key={g} href={href({ grp: g })} className={g === grp ? 'on' : ''}>{g}<b>{counts[g]}</b></Link>)}</div>
           <CalcGrid month={month} grp={grp} rows={rows.filter((r) => r.grp === grp).map((r) => ({ sid: r.sid, grp: r.grp, status: r.status, paid: r.paid, data: r.data }))}
-            rates={ratesFor(rates, month, grp)} locs={locs} addable={addable} editable={admin && state === 'Open'} />
+            rates={ratesFor(rates, month, grp)} locs={locs} addable={addable} roles={roles} editable={admin && state === 'Open'} />
         </>}
       </div>
     </div>

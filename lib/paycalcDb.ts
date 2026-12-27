@@ -25,7 +25,7 @@ export function withCalc(data: Partial<RowData>, grp: string, month: string, rat
 
 /**
  * Start a working month: carry the previous month's roster forward (only people who are still Active), with their pay rate,
- * subject, fixed gross, agreed CTC and work allocation. Hours, batch, demo, half-pay, bonus and remarks start empty.
+ * subject, fixed gross and agreed CTC. Work allocation starts empty every month. Hours, batch, demo, half-pay, bonus and remarks start empty.
  * Active people who were not in the previous month are added to their vertical with blanks.
  */
 export async function startMonth(month: string, userId: number) {
@@ -43,7 +43,7 @@ export async function startMonth(month: string, userId: number) {
     const empRate = Number(e.data.rate);
     const d: RowData = { ...BLANK, name: e.name, wt: e.work_type, role: e.role, bu: p.grp, subject: p.data.subject || String(e.data.subject ?? ''),
       rate: Number.isFinite(empRate) && empRate > 0 ? empRate : p.data.rate, gross: p.data.wt === 'Contractor' ? 0 : p.data.gross, ctc: p.data.wt === 'Employee' ? p.data.ctc : 0,
-      base: p.data.base, other: p.grp === 'Chapterone' ? p.data.other : 0, alloc: p.data.wt === 'Contractor' && p.grp !== 'Chapterone' ? [] : p.data.alloc };
+      base: p.data.base, other: p.grp === 'Chapterone' ? p.data.other : 0, alloc: [] };
     out.push({ sid: p.sid, grp: p.grp, data: d }); have.add(p.sid);
   }
   for (const e of emps) {
