@@ -3,7 +3,8 @@ export const GROUPS = ['Connectadot', 'Artico', 'Clefverse', 'Pitone', 'Chaptero
 export const CALC_STATUSES = ['Draft', 'Approved', 'Hold', 'Declined'] as const;
 export const PAID = ['', 'Paid', 'Not paid'] as const;
 export type Group = (typeof GROUPS)[number];
-export type Alloc = { loc: string; amt: number };
+/** One work-location split. `est` marks an equal split made where the source gave several areas for one amount; `sid` names the person on vertical-level history (April to June). */
+export type Alloc = { loc: string; amt: number; est?: boolean; sid?: string };
 export type Rates = { batch: number; demo: number; half: number };
 export type Calc = { hoursTotal: number; batchTotal: number; demoTotal: number; halfTotal: number; actual: number; gross: number; total: number; alloc: number; leak: number; ctc: number };
 /** What is typed in (everything else is derived). Chapterone uses `base` and `other` only. */

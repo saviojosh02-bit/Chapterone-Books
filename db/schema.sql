@@ -443,6 +443,12 @@ UPDATE pay_rule SET policy = CASE designation
   WHEN 'Sales' THEN 'Variable / Commission'
   ELSE 'Variable / Rate' END WHERE policy = '';
 
+-- Projects (the Projects workspace). pay_loc.project holds the project a work location belongs to; payroll work allocation becomes project cost through it.
+CREATE TABLE IF NOT EXISTS project (
+  name text PRIMARY KEY, notes text NOT NULL DEFAULT '', active boolean NOT NULL DEFAULT true, sort serial, created_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO project (name) VALUES ('NAPLAN'),('EQAO'),('OSSLT'),('ATAR'),('English Course') ON CONFLICT (name) DO NOTHING;
+
 -- Security: when hosted on Supabase, the public anon/authenticated roles can reach the
 -- public schema through the Data API. Enable RLS (no policies = no access) and revoke grants.
 -- The app connects as the table owner, which is unaffected.

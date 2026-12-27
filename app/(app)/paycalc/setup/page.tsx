@@ -13,7 +13,7 @@ export default async function Setup() {
   const rates = await allRates();
   const locs = await sql<{ loc: string; project: string; used: number }[]>`
     SELECT l.loc, l.project, (SELECT count(*)::int FROM pay_calc c, jsonb_array_elements(COALESCE(c.data->'alloc','[]'::jsonb)) a WHERE a->>'loc' = l.loc) AS used FROM pay_loc l ORDER BY (l.project = '') DESC, l.loc`;
-  const projects = [...new Set(locs.map((l) => l.project).filter(Boolean))].sort();
+  const projects = (await sql<{ name: string }[]>`SELECT name FROM project WHERE active ORDER BY sort`).map((p) => p.name);
   const cur = (kind: string, bu: string) => rates.filter((r) => r.kind === kind && r.bu === bu).sort((a, b) => (a.eff < b.eff ? 1 : -1))[0];
   const rows: [string, string][] = [['batch', 'Connectadot'], ['batch', 'Pitone'], ['batch', 'Artico'], ['batch', 'Clefverse'], ['demo', ''], ['half', '']];
   return (

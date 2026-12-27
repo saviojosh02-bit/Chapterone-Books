@@ -2,14 +2,33 @@ import { sql } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { GROUPS, MONTH_RE, monthName, monthShort, fmt, fmtS } from '@/lib/paycalc';
 import { byProject, pct, sum, type AggRow } from '@/lib/paycalcAgg';
+import Link from 'next/link';
+import { allocLines, matrix, NO_LOC } from '@/lib/projects';
+import AllocTable from '@/components/projects/AllocTable';
 
 export const metadata = { title: 'Payroll dashboard · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
 const STATUS = ['Approved', 'All', 'Draft', 'Hold', 'Declined'];
 
-export default async function Dash({ searchParams }: { searchParams: Promise<{ month?: string; status?: string }> }) {
+export default async function Dash({ searchParams }: { searchParams: Promise<{ month?: string; status?: string; tab?: string }> }) {
   const sp = await searchParams;
   await requireUser();
+  const tabs = (t: string) => <div className="pc-tabs" style={{ display: 'flex', gap: 16, margin: '0 0 12px' }}>{[['', 'Overview'], ['locations', 'Work locations']].map(([k, l]) => <Link key={k} href={k ? `/paycalc/dashboard?tab=${k}` : '/paycalc/dashboard'} style={{ fontWeight: t === k ? 700 : 400, borderBottom: t === k ? '2px solid var(--deep)' : '2px solid transparent', paddingBottom: 4 }}>{l}</Link>)}</div>;
+  if (sp.tab === 'locations') {
+    const st = sp.status === 'All' ? 'All' : 'Approved';
+    const [lines, locRows] = [await allocLines(st), await sql<{ loc: string; project: string }[]>`SELECT loc, project FROM pay_loc`];
+    const pj = new Map(locRows.map((l) => [l.loc, l.project]));
+    const lm = matrix(lines, (l) => l.loc || NO_LOC, (k) => pj.get(k) ?? '');
+    return (
+      <div className="pc-page">
+        <div className="page-head"><div><h1>Payroll dashboard</h1><p>Where each person&apos;s pay is allocated: every work location by month, and the project it belongs to.</p></div></div>
+        {tabs('locations')}
+        <form method="get" className="ppl-filters"><input type="hidden" name="tab" value="locations" /><select name="status" defaultValue={st}><option value="Approved">Approved rows</option><option value="All">All statuses</option></select><button className="btn ghost sm" type="submit">Apply</button></form>
+        <div className="card"><AllocTable m={lm} first="Work location" empty="No allocation recorded." />
+          <p className="small muted" style={{ marginBottom: 0 }}>† includes an equal split across the areas listed for one amount. Locations linked to a project also appear on the Projects page. April to June are kept as Connectadot totals with the staff named on each line.</p></div>
+      </div>
+    );
+  }
   const all = await sql<AggRow[]>`SELECT month, sid, grp, status, data FROM pay_calc ORDER BY month, sid`;
   const months = [...new Set(all.map((r) => r.month))].sort();
   const openM = (await sql<{ month: string }[]>`SELECT month FROM pay_month WHERE state = 'Open' LIMIT 1`)[0]?.month;
@@ -28,6 +47,7 @@ export default async function Dash({ searchParams }: { searchParams: Promise<{ m
   return (
     <div className="pc-page">
       <div className="page-head"><div><h1>Payroll dashboard</h1><p>Employer cost, gross payroll, work allocation and leakage, by vertical and by month.</p></div></div>
+      {tabs('')}
       <form method="get" className="ppl-filters">
         <select name="month" defaultValue={month}>{months.slice().reverse().map((m) => <option key={m} value={m}>{monthName(m)}{m === openM ? ' (open)' : ''}</option>)}</select>
         <select name="status" defaultValue={status}>{STATUS.map((s) => <option key={s} value={s}>{s === 'All' ? 'All statuses' : s}</option>)}</select>
