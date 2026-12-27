@@ -25,6 +25,7 @@ export const FIELDS: Field[] = [
   { key: 'raise', label: 'Raise date', group: 'work', type: 'date' },
   { key: 'expiry', label: 'Contract expiry', group: 'work', type: 'date' },
   { key: 'salary', label: 'Salary', group: 'work' },
+  { key: 'rate', label: 'Actual rate (₹ per hour)', group: 'work' },
   { key: 'reviewer', label: 'Reviewer', group: 'work' },
   { key: 'declaration', label: 'Declaration accepted', group: 'work' },
   { key: 'pan', label: 'PAN', group: 'id', sensitive: true },

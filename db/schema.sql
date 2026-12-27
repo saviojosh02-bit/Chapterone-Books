@@ -574,3 +574,30 @@ CREATE TABLE IF NOT EXISTS fin_employee (
   CONSTRAINT fin_employee_core_chk CHECK (status = 'Inactive' OR (work_type <> '' AND role <> '' AND bu <> ''))
 );
 CREATE INDEX IF NOT EXISTS fin_employee_status_idx ON fin_employee (status);
+
+-- Payroll calculation: one row per person, per vertical (group), per working month. `data` holds the typed inputs and, once derived, `data.calc`.
+-- A month is Open while it is being worked on and Closed (frozen history) afterwards. A person can sit in two groups (e.g. Connectadot + Artico).
+-- Summary-only history months (April to June 2026) are stored with sid 'GRP:<group>' and data.summary = true.
+CREATE TABLE IF NOT EXISTS pay_month (
+  month text PRIMARY KEY CHECK (month ~ '^\d{4}-\d{2}$'),
+  state text NOT NULL DEFAULT 'Open' CHECK (state IN ('Open','Closed')),
+  closed_at timestamptz, closed_by int REFERENCES users(id), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pay_calc (
+  month text NOT NULL REFERENCES pay_month(month) ON DELETE CASCADE, sid text NOT NULL, grp text NOT NULL,
+  status text NOT NULL DEFAULT 'Draft' CHECK (status IN ('Draft','Approved','Hold','Declined')),
+  paid text NOT NULL DEFAULT '',
+  data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now(), updated_by int REFERENCES users(id),
+  PRIMARY KEY (month, sid, grp)
+);
+CREATE INDEX IF NOT EXISTS pay_calc_sid_idx ON pay_calc (sid);
+-- Batch rate (per vertical), demo rate and half-pay rate (common). The rate in force for a month is the latest one effective on or before it.
+CREATE TABLE IF NOT EXISTS pay_rate (
+  kind text NOT NULL CHECK (kind IN ('batch','demo','half')), bu text NOT NULL DEFAULT '', rate numeric NOT NULL, eff date NOT NULL,
+  PRIMARY KEY (kind, bu, eff)
+);
+-- Work location (what the money was spent on, e.g. TRO, EQAO) -> project.
+CREATE TABLE IF NOT EXISTS pay_loc (loc text PRIMARY KEY, project text NOT NULL DEFAULT '');
+ALTER TABLE pay_month ENABLE ROW LEVEL SECURITY; ALTER TABLE pay_calc ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pay_rate ENABLE ROW LEVEL SECURITY; ALTER TABLE pay_loc ENABLE ROW LEVEL SECURITY;

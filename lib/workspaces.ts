@@ -30,6 +30,10 @@ export const WORKSPACES: Workspace[] = [
     icon: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
     nav: [
       { href: '/people', label: 'Employees', match: ['/people'], icon: 'users' },
+      { href: '/paycalc', label: 'Payroll calculation', match: ['/paycalc'], exact: true, icon: 'receipt' },
+      { href: '/paycalc/dashboard', label: 'Payroll dashboard', match: [], exact: true, icon: 'grid' },
+      { href: '/paycalc/history', label: 'Calculation history', match: [], exact: true, icon: 'archive' },
+      { href: '/paycalc/setup', label: 'Calculation setup', match: [], exact: true, icon: 'revenue' },
       { href: '/payroll', label: 'Payroll register', match: ['/payroll'], icon: 'report' },
     ],
   },
@@ -44,6 +48,7 @@ export const WORKSPACES: Workspace[] = [
 /** Which workspace a path belongs to (settings and anything else sit under Finance). */
 export function wsForPath(path: string): Workspace {
   if (path === '/insights' || path.startsWith('/insights/')) return WORKSPACES.find((w) => w.key === 'insights')!;
+  if (path === '/paycalc' || path.startsWith('/paycalc/')) return WORKSPACES.find((w) => w.key === 'people')!;
   for (const w of WORKSPACES) if (w.nav.some((n) => n.match.some((p) => path === p || path.startsWith(p + '/')))) return w;
   return WORKSPACES[0];
 }
