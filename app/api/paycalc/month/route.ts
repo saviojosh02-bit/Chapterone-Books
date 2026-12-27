@@ -40,5 +40,16 @@ export const POST = handler(async (req) => {
     await audit(u.id, 'paycalc.reopen', { month });
     return NextResponse.json({ ok: true });
   }
+  if (action === 'delete') {
+    // Permanent. The audit entry keeps the month, row count and approved totals so there is a record of what was removed.
+    const [t] = await sql<{ n: number; ctc: string | null; gross: string | null }[]>`SELECT count(*)::int AS n, sum((data->'calc'->>'ctc')::numeric)::text AS ctc, sum((data->'calc'->>'gross')::numeric)::text AS gross FROM pay_calc WHERE month = ${month} AND status = 'Approved'`;
+    const n = await sql.begin(async (tx) => {
+      const r = await tx`DELETE FROM pay_calc WHERE month = ${month}`;
+      await tx`DELETE FROM pay_month WHERE month = ${month}`;
+      return r.count;
+    });
+    await audit(u.id, 'paycalc.delete', { month, state: st, rows: n, approvedRows: t.n, approvedCtc: t.ctc, approvedGross: t.gross });
+    return NextResponse.json({ ok: true, rows: n });
+  }
   throw new HttpError(400, 'Unknown action');
 });

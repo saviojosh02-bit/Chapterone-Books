@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { sql } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { monthName, nextMonth, fmt, fmtS } from '@/lib/paycalc';
+import DeleteMonth from '@/components/paycalc/DeleteMonth';
 import { pct, sum, type AggRow } from '@/lib/paycalcAgg';
 
 export const metadata = { title: 'Calculation history · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
 
 export default async function History() {
-  await requireUser();
+  const user = await requireUser(); const admin = user.role === 'admin';
   const ms = await sql<{ month: string; state: string; closed_at: string | null }[]>`SELECT month, state, closed_at::text FROM pay_month ORDER BY month DESC`;
   const all = await sql<AggRow[]>`SELECT month, sid, grp, status, data FROM pay_calc`;
   return (
@@ -20,7 +21,7 @@ export default async function History() {
           return <tr key={m.month}><td><b>{monthName(m.month)}</b></td><td>{monthName(nextMonth(m.month))}</td><td><span className={'pc-pill ' + (m.state === 'Open' ? 'open' : 'closed')}>{m.state}</span></td>
             <td className="rt">{fmt(t.heads)}</td><td className="rt">{fmt(t.ctc)}</td><td className="rt">{fmt(t.gross)}</td><td className="rt">{fmt(t.alloc)}</td><td className="rt">{fmtS(t.leak) === '0' ? '–' : fmtS(t.leak)}</td><td className="rt">{t.ctc ? pct(t.leak, t.ctc).toFixed(1) + '%' : '–'}</td>
             <td>{na ? <span className="small">{na} row{na === 1 ? '' : 's'}</span> : <span className="muted">–</span>}</td>
-            <td className="rt">{rows.some((r) => !r.sid.startsWith('GRP:')) ? <Link href={`/paycalc?month=${m.month}`}>Open</Link> : <span className="small muted">totals only</span>}</td></tr>; })}</tbody>
+            <td className="rt">{rows.some((r) => !r.sid.startsWith('GRP:')) ? <Link href={`/paycalc?month=${m.month}`}>Open</Link> : <span className="small muted">totals only</span>}{admin && <DeleteMonth month={m.month} label={monthName(m.month)} rows={rows.length} />}</td></tr>; })}</tbody>
       </table></div><p className="small muted" style={{ marginBottom: 0 }}>Totals count Approved rows. April to June 2026 were loaded as vertical totals from your sheet.</p></div>
     </div>
   );
