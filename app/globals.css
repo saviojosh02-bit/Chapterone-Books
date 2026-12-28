@@ -1341,3 +1341,7 @@ html[data-theme="dark"] [stroke="#ffffff" i], html[data-theme="dark"] [stroke="#
 html[data-theme="dark"] [style^="background: rgb(255, 255, 255)"], html[data-theme="dark"] [style*="; background: rgb(255, 255, 255)"]{background:#151c30!important}
 html[data-theme="dark"] [style^="color: rgb(185, 28, 28)"], html[data-theme="dark"] [style*="; color: rgb(185, 28, 28)"]{color:#e77878!important}
 html[data-theme="dark"] [style^="color: rgb(4, 120, 87)"], html[data-theme="dark"] [style*="; color: rgb(4, 120, 87)"]{color:#8ef6d8!important}
+
+/* Selected months in the little bars of the headline cards (the latest one is "on"). */
+.kp .kp-bars u.mid { background: #7f9be8; }
+.kp.hero .kp-bars u.mid { background: rgba(255,255,255,.7); }
