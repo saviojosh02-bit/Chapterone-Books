@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { monthName, monthShort, fmt } from '@/lib/paycalc';
 import { byProject, type AggRow } from '@/lib/paycalcAgg';
 import { Card, Columns, Donut, HBars, Kpi } from '@/components/dash/Dash';
+import FilterForm from '@/components/FilterForm';
 
 export const metadata = { title: 'Overview · People · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
@@ -45,7 +46,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     const plabel = `${fyLabel(fy)}${mSel ? ' · ' + MN[Number(mSel) - 1] : qSel ? ' · ' + QNAME[qSel] : ''}${vSel ? ' · ' + vSel : ''}`;
     return { fy, mSel, qSel, pm, vSel, plabel };
   };
-  const top = period(sp.fy, sp.m, sp.q, sp.v);
+  // With no filter in the address, open on the newest month that has payroll. Choosing "All months" sends an empty month, which keeps the whole year.
+  const latest = (await sql<{ fy: string; m: string }[]>`SELECT fy, m FROM fin_payslip WHERE COALESCE(data->>'appr', '') <> 'Draft' ORDER BY m DESC LIMIT 1`)[0];
+  const dflt = !!latest && sp.fy === undefined && sp.m === undefined && sp.q === undefined;
+  const top = period(dflt ? latest.fy : sp.fy, dflt ? latest.m.slice(5) : sp.m, sp.q, sp.v);
   const tb = period(sp.tfy, sp.tm, sp.tq, sp.tv);
   const { fy, mSel, qSel, pm, vSel, plabel } = top;
   const vq = (v: string) => (v ? sql`AND data->>'bu' = ${REG[v]}` : sql``);
@@ -103,16 +107,16 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const Tile = ({ label, value, sub, href }: { label: string; value: string | number; sub?: string; href: string }) => <Kpi href={href} label={label} value={value} sub={sub} />;
   const Filters = ({ scope }: { scope: 'top' | 'tbl' }) => {
     const t = scope === 'tbl', c = t ? tb : top, k = (n: string) => (t ? 't' + n : n);
-    const other: [string, string][] = t ? [['fy', sp.fy ?? ''], ['m', sp.m ?? ''], ['q', sp.q ?? ''], ['v', sp.v ?? '']] : [['tfy', sp.tfy ?? ''], ['tm', sp.tm ?? ''], ['tq', sp.tq ?? ''], ['tv', sp.tv ?? '']];
+    // The other bar's choices ride along, including an empty "All", so changing one bar never resets the other.
+    const other: [string, string | undefined][] = t ? [['fy', sp.fy ?? top.fy], ['m', sp.m ?? top.mSel], ['q', sp.q ?? top.qSel], ['v', sp.v ?? top.vSel]] : [['tfy', sp.tfy], ['tm', sp.tm], ['tq', sp.tq], ['tv', sp.tv]];
     return (
-      <form method="get" className="ppl-filters" style={{ margin: 0 }}>
-        {other.map(([n, v]) => v ? <input key={n} type="hidden" name={n} value={v} /> : null)}
+      <FilterForm className="ppl-filters">
+        {other.map(([n, v]) => v !== undefined ? <input key={n} type="hidden" name={n} value={v} /> : null)}
         <select name={k('fy')} defaultValue={c.fy} aria-label="Financial year">{fys.map((f) => <option key={f} value={f}>{fyLabel(f)}</option>)}</select>
         <select name={k('m')} defaultValue={c.mSel} aria-label="Month"><option value="">All months</option>{[4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3].map((n) => <option key={n} value={String(n).padStart(2, '0')}>{MN[n - 1]}</option>)}</select>
         <select name={k('q')} defaultValue={c.qSel} aria-label="Quarter"><option value="">All quarters</option>{Object.keys(QS).map((x) => <option key={x} value={x}>{QNAME[x]}</option>)}</select>
         <select name={k('v')} defaultValue={c.vSel} aria-label="Vertical"><option value="">All verticals</option>{VERTS.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-        <button className="btn ghost sm" type="submit">Show</button>
-      </form>
+      </FilterForm>
     );
   };
   const R = (n: number) => fmt(Math.round(n));
