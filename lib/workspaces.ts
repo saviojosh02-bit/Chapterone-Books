@@ -25,10 +25,12 @@ export const WORKSPACES: Workspace[] = [
     nav: [{ href: '/insights', label: 'Areas', match: ['/insights'], icon: 'grid' }],
   },
   {
-    key: 'people', name: 'People', short: 'Employees, payroll and payslips', home: '/people',
+    key: 'people', name: 'People', short: 'Employees, payroll and payslips', home: '/paycalc/overview',
     blurb: "Pay your team on time and keep every record in order.",
     icon: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
     nav: [
+      { href: '/paycalc/overview', label: 'Overview', match: [], exact: true, icon: 'grid' },
+      { href: '/people/overview', label: 'Employee dashboard', match: [], exact: true, icon: 'grid' },
       { href: '/people', label: 'Employees', match: ['/people'], icon: 'users' },
       { href: '/paycalc', label: 'Payroll calculation', match: ['/paycalc'], exact: true, icon: 'receipt' },
       { href: '/paycalc/dashboard', label: 'Payroll dashboard', match: [], exact: true, icon: 'grid' },

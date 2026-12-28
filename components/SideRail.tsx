@@ -16,10 +16,11 @@ export default function SideRail() {
   if (path === '/insights' || ws.key === 'finance') return null; // Finance uses the pills at the top instead; // after every hook, so moving between this page and the others never changes the hook count
   const open = path.startsWith('/insights/') && pinned;
   const isIns = ws.key === 'insights';
+  const locked = ws.key === 'people'; // People: a fixed, always-open blue sidebar
   const isOn = (n: (typeof items)[number]) => n.exact ? path === n.href : n.match.some((p) => path === p || path.startsWith(p + '/'));
   async function signOut() { await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = '/login'; }
   return (
-    <div className={`rl-w${open ? ' rl-open' : ''}`}>
+    <div className={`rl-w${open ? ' rl-open' : ''}${locked ? ' rl-lock' : ''}`}>
       <aside className="rl" aria-label={ws.name}>
         <Link href="/workspaces" className="rl-h" aria-label="Chapterone Academy: all workspaces" title="All workspaces">
           <span className="rl-lg">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo-white.png" alt="" /></span>
