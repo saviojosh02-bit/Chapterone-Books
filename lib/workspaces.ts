@@ -35,6 +35,7 @@ export const WORKSPACES: Workspace[] = [
       { href: '/paycalc/history', label: 'Calculation history', match: [], exact: true, icon: 'archive' },
       { href: '/paycalc/setup', label: 'Calculation setup', match: [], exact: true, icon: 'revenue' },
       { href: '/paycalc/entry', label: 'Monthly payroll entry', match: [], exact: true, icon: 'card' },
+      { href: '/paycalc/payslips', label: 'Payslips', match: [], exact: true, icon: 'receipt' },
       { href: '/paycalc/config', label: 'Payroll configuration', match: [], exact: true, icon: 'users' },
       { href: '/paycalc/policies', label: 'Pay policies', match: [], exact: true, icon: 'card' },
       { href: '/paycalc/rules', label: 'Payroll rules', match: [], exact: true, icon: 'report' },

@@ -5,11 +5,9 @@ import { api } from '@/components/useApi';
 
 type Item = { id: number; name: string; active?: boolean };
 type Acct = { id: number; name: string; inst: string; last4: string; entity_id: number; active: boolean };
-type U = { id: number; email: string; name: string; role: string; active: boolean };
-type Inv = { email: string; role: string; expires_at: string };
 
-export default function SettingsClient({ isAdmin, me, users, invites, entities, bus, departments, categories, banks, cards }:
-  { isAdmin: boolean; me: number; users: U[]; invites: Inv[]; entities: Item[]; bus: Item[]; departments: Item[]; categories: Item[]; banks: Acct[]; cards: Acct[] }) {
+export default function SettingsClient({ isAdmin, entities, bus, departments, categories, banks, cards }:
+  { isAdmin: boolean; entities: Item[]; bus: Item[]; departments: Item[]; categories: Item[]; banks: Acct[]; cards: Acct[] }) {
   const router = useRouter();
   const [msg, setMsg] = useState<{ t: 'ok' | 'err'; m: string; link?: string } | null>(null);
   async function call(url: string, body: unknown, ok?: string) {

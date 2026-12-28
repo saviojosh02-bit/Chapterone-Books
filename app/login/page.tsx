@@ -1,31 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AuthShell from '@/components/AuthShell';
-import { api } from '@/components/useApi';
+
+const ERRS: Record<string, string> = {
+  denied: 'That Google account isn’t on the access list. Ask an admin to add your email.',
+  google_failed: 'Google sign-in didn’t complete. Please try again.',
+  not_set: 'Google sign-in isn’t set up yet. Ask the admin.',
+};
 
 export default function Login() {
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false);
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setErr(''); setBusy(true);
-    const f = new FormData(e.currentTarget);
-    try {
-      await api('/api/auth/login', { email: f.get('email'), password: f.get('password') });
-      window.location.href = '/workspaces';
-    } catch (e) { setErr((e as Error).message); setBusy(false); }
-  }
+  const [err, setErr] = useState('');
+  useEffect(() => { const e = new URLSearchParams(window.location.search).get('err'); if (e && ERRS[e]) setErr(ERRS[e]); }, []);
   return (
     <AuthShell>
-      <form onSubmit={submit}>
-        <div className="lg2-head"><h1>Sign in</h1><p>Use the email and password given to you.</p></div>
+      <div>
+        <div className="lg2-head"><h1>Sign in</h1><p>Use your Google account. Only emails on the access list can get in.</p></div>
         {err && <div className="notice err">{err}</div>}
-        <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="username" placeholder="you@chapteroneacademy.com" required /></div>
-        <div className="field"><label htmlFor="password">Password</label>
-          <div className="lg-pw"><input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Your password" required />
-            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>{show ? 'Hide' : 'Show'}</button></div></div>
-        <div className="ax-row"><a href="/forgot">Forgot password?</a></div>
-        <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <p className="ax-sec">Private workspace for Chapterone Academy</p>
-      </form>
+        <a className="btn" href="/api/auth/google" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+          Continue with Google</a>
+        <p className="ax-sec" style={{ marginTop: 18 }}>Private workspace for Chapterone Academy</p>
+      </div>
     </AuthShell>
   );
 }

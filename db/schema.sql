@@ -669,3 +669,17 @@ CREATE TABLE IF NOT EXISTS pay_rate (
 CREATE TABLE IF NOT EXISTS pay_loc (loc text PRIMARY KEY, project text NOT NULL DEFAULT '');
 ALTER TABLE pay_month ENABLE ROW LEVEL SECURITY; ALTER TABLE pay_calc ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pay_rate ENABLE ROW LEVEL SECURITY; ALTER TABLE pay_loc ENABLE ROW LEVEL SECURITY;
+
+-- Google sign-in whitelist: only these emails can sign in with Google. perms = per-workspace level (none/view/edit).
+CREATE TABLE IF NOT EXISTS access_list (
+  email         text PRIMARY KEY,
+  name          text NOT NULL DEFAULT '',
+  is_admin      boolean NOT NULL DEFAULT false,
+  perms         jsonb NOT NULL DEFAULT '{}'::jsonb,
+  active        boolean NOT NULL DEFAULT true,
+  added_by      integer,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
+);
+-- Only the main admin is on the list to start. Everyone else gets in only when an admin adds their Google email in Settings.
+INSERT INTO access_list (email, name, is_admin, perms) VALUES ('chapteroneacademy@gmail.com', 'Chapterone Academy', true, '{}'::jsonb) ON CONFLICT (email) DO NOTHING;

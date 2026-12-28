@@ -4,11 +4,13 @@ import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from './db';
+import { levelFor, wsForApi, type Perms } from './access';
+import { wsForPath } from './workspaces';
 
 export const SESSION_COOKIE = 'cb_session';
 const SESSION_DAYS = 14;
 
-export type User = { id: number; email: string; name: string; role: 'admin' | 'member' };
+export type User = { id: number; email: string; name: string; role: 'admin' | 'member'; perms: Perms | null };
 
 export function newToken() { return randomBytes(32).toString('base64url'); }
 export function hashToken(t: string) { return createHash('sha256').update(t).digest('hex'); }
@@ -35,7 +37,11 @@ export async function currentUser(): Promise<User | null> {
   const t = jar.get(SESSION_COOKIE)?.value;
   if (!t) return null;
   const rows = await sql<User[]>`
-    SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    SELECT u.id, u.email, u.name,
+           CASE WHEN a.is_admin THEN 'admin' ELSE 'member' END AS role,
+           a.perms AS perms
+    FROM sessions s JOIN users u ON u.id = s.user_id
+    JOIN access_list a ON a.email = lower(u.email) AND a.active
     WHERE s.token_hash = ${hashToken(t)} AND s.expires_at > now() AND u.active`;
   return rows[0] ?? null;
 }
@@ -44,6 +50,9 @@ export async function currentUser(): Promise<User | null> {
 export async function requireUser(): Promise<User> {
   const u = await currentUser();
   if (!u) redirect('/login');
+  // Workspace access: the proxy passes the page path along; the picker and sign-in pages are always open.
+  const path = (await headers()).get('x-pathname');
+  if (path && path !== '/workspaces' && path !== '/login' && levelFor(u, wsForPath(path).key) === 'none') redirect('/workspaces?denied=1');
   return u;
 }
 
@@ -60,8 +69,11 @@ export async function apiUser(req: Request, opts?: { admin?: boolean }): Promise
   const u = await currentUser();
   if (!u) throw new HttpError(401, 'Please sign in');
   if (opts?.admin && u.role !== 'admin') throw new HttpError(403, 'Admins only');
-  // Members have view-only access: every change (POST, PUT, PATCH, DELETE) needs an admin.
-  if (u.role !== 'admin' && req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(403, 'View-only access: changes can only be made by an admin');
+  const ws = wsForApi(new URL(req.url).pathname);
+  const lvl = ws ? levelFor(u, ws) : null;
+  if (ws && lvl === 'none') throw new HttpError(403, 'You do not have access to this workspace');
+  // Changes (POST, PUT, PATCH, DELETE) need an admin, or edit access to that workspace.
+  if (u.role !== 'admin' && req.method !== 'GET' && req.method !== 'HEAD' && lvl !== 'edit') throw new HttpError(403, 'View-only access: ask an admin for edit access to make changes');
   return u;
 }
 
@@ -82,7 +94,7 @@ export async function audit(userId: number | null, action: string, detail: unkno
 }
 
 export function appUrl(req?: Request) {
+  if (req) return new URL(req.url).origin; // the address the person actually used, so the custom domain and the vercel.app address both work
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
-  if (req) return new URL(req.url).origin;
   return 'http://localhost:3000';
 }
