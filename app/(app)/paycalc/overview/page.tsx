@@ -20,7 +20,7 @@ const mName = (m: string) => MN[Number(m.slice(5)) - 1];
 const fyLabel = (fy: string) => `FY ${2000 + Number(fy.slice(2, 4))}-${2000 + Number(fy.slice(5, 7))}`;
 const BU: Record<string, string> = { 'Connectadot Learning': 'Connectadot', 'Artico The School': 'Artico', 'Clef Music Learning': 'Clefverse', Pitone: 'Pitone', 'Chapterone Academy': 'Chapterone' };
 
-type Sum = { m: string; heads: number; ctc: number; gross: number; tds: number; ret: number; epf: number; erpf: number; other: number; bonus: number; net: number };
+type Sum = { m: string; heads: number; ctc: number; gross: number; tds: number; ret: number; epf: number; erpf: number; other: number; bonus: number; relret: number; net: number };
 const num = (k: string) => sql`COALESCE((data->>${k})::numeric, 0)`;
 /** Employer CTC: the stored figure, or gross plus employer PF where an older register row has none. */
 const ctc = sql`CASE WHEN COALESCE((data->>'ctc')::numeric, 0) > 0 THEN (data->>'ctc')::numeric ELSE COALESCE((data->>'gross')::numeric, 0) + COALESCE((data->>'erpf')::numeric, 0) END`;
@@ -43,16 +43,22 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const byMonth = await sql<Sum[]>`
     SELECT m, count(DISTINCT sid)::int AS heads, sum(${ctc})::float AS ctc, sum(${num('gross')})::float AS gross, sum(${num('tds')})::float AS tds,
       sum(${num('ret')})::float AS ret, sum(${num('epf')})::float AS epf, sum(${num('erpf')})::float AS erpf,
-      sum(${num('oded')} + ${num('pt')} + ${num('lwf')} + ${num('oc')})::float AS other, sum(${num('allow')})::float AS bonus, sum(${num('net')})::float AS net
+      sum(${num('oded')} + ${num('pt')} + ${num('lwf')} + ${num('oc')})::float AS other, sum(${num('allow')})::float AS bonus, sum(${num('rel')})::float AS relret, sum(${num('net')})::float AS net
     FROM fin_payslip WHERE fy = ${fy} AND COALESCE(data->>'appr', '') <> 'Draft' GROUP BY m ORDER BY m`;
   const have = byMonth.filter((r) => pm.includes(r.m));
-  const T = have.reduce((t, r) => ({ ctc: t.ctc + r.ctc, gross: t.gross + r.gross, tds: t.tds + r.tds, ret: t.ret + r.ret, epf: t.epf + r.epf, erpf: t.erpf + r.erpf, other: t.other + r.other, bonus: t.bonus + r.bonus, net: t.net + r.net }), { ctc: 0, gross: 0, tds: 0, ret: 0, epf: 0, erpf: 0, other: 0, bonus: 0, net: 0 });
-  // Net payable released: what the Banking module has mapped as paid against each payslip (never more than that payslip's net).
+  const T = have.reduce((t, r) => ({ ctc: t.ctc + r.ctc, gross: t.gross + r.gross, tds: t.tds + r.tds, ret: t.ret + r.ret, epf: t.epf + r.epf, erpf: t.erpf + r.erpf, other: t.other + r.other, bonus: t.bonus + r.bonus, relret: t.relret + r.relret, net: t.net + r.net }), { ctc: 0, gross: 0, tds: 0, ret: 0, epf: 0, erpf: 0, other: 0, bonus: 0, relret: 0, net: 0 });
+  // Net payable released = bank payments mapped to the payslip + salary advance allocated to that person and month
+  // (an advance is paid early, so its cash leaves the bank in another month, but it still settles that month's net payable).
+  // Never more than the payslip's net.
   const rels = await sql<{ m: string; amt: number }[]>`
     WITH ap AS (SELECT x.pid, sum(COALESCE((k.data->'pamt'->>x.pid)::numeric, 0)) a, bool_or(k.data->'pamt'->>x.pid IS NULL) nopamt
-      FROM fin_bank_map k, jsonb_array_elements_text(k.data->'pay') x(pid) WHERE k.data->>'cls' = 'pay' GROUP BY x.pid)
-    SELECT p.m, sum(LEAST(COALESCE((p.data->>'net')::numeric, 0), CASE WHEN ap.nopamt THEN COALESCE((p.data->>'net')::numeric, 0) ELSE COALESCE(ap.a, 0) END))::float AS amt
-    FROM fin_payslip p JOIN ap ON ap.pid = p.id WHERE p.fy = ${fy} AND COALESCE(p.data->>'appr', '') <> 'Draft' GROUP BY p.m`;
+      FROM fin_bank_map k, jsonb_array_elements_text(k.data->'pay') x(pid) WHERE k.data->>'cls' = 'pay' GROUP BY x.pid),
+    av AS (SELECT k.data->>'sid' sid, e->>'m' m, sum((e->>'amt')::numeric) a
+      FROM fin_bank_map k, jsonb_array_elements(COALESCE(k.data->'advm', '[]'::jsonb)) e WHERE k.data->>'cls' = 'adv' GROUP BY 1, 2)
+    SELECT p.m, sum(LEAST(COALESCE((p.data->>'net')::numeric, 0),
+      CASE WHEN ap.nopamt THEN COALESCE((p.data->>'net')::numeric, 0) ELSE COALESCE(ap.a, 0) + COALESCE(av.a, 0) END))::float AS amt
+    FROM fin_payslip p LEFT JOIN ap ON ap.pid = p.id LEFT JOIN av ON av.sid = p.sid AND av.m = p.m
+    WHERE p.fy = ${fy} AND COALESCE(p.data->>'appr', '') <> 'Draft' GROUP BY p.m`;
   const relAmt = new Map(rels.map((r) => [r.m, r.amt]));
   const [{ heads }] = await sql<{ heads: number }[]>`SELECT count(DISTINCT sid)::int AS heads FROM fin_payslip WHERE fy = ${fy} AND m = ANY(${pm}) AND COALESCE(data->>'appr', '') <> 'Draft'`;
   const buRows = await sql<{ bu: string; ctc: number; n: number }[]>`SELECT COALESCE(data->>'bu', '') AS bu, sum(${ctc})::float AS ctc, count(DISTINCT sid)::int AS n FROM fin_payslip WHERE fy = ${fy} AND m = ANY(${pm}) AND COALESCE(data->>'appr', '') <> 'Draft' GROUP BY 1 ORDER BY 2 DESC`;
@@ -110,16 +116,18 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
       <Card title="Payroll by month" className="dash-tblcard">
         <div style={{ margin: '0 0 12px' }}><Filters id="f-tbl" /></div>
-        <div className="pc-wrap"><table className="ppl-t pc-plain dash-tbl">
-          <thead><tr><th>Month</th><th className="rt">Headcount</th><th className="rt">Employer CTC</th><th className="rt">Gross payroll</th><th className="rt">TDS</th><th className="rt">Retention</th><th className="rt">Employer PF</th><th className="rt">Employee PF</th><th className="rt">Other deductions</th><th className="rt">Bonus</th><th className="rt">Net payable</th><th>Net payable month</th><th className="rt">Net payable released</th></tr></thead>
-          <tbody>{have.map((r) => { const ra = relAmt.get(r.m) ?? 0; return (
-            <tr key={r.m}>
-              <td><Link href={q({ m: r.m.slice(5), q: '' })}><b>{mName(r.m)}</b></Link></td><td className="rt">{r.heads}</td><td className="rt">{R(r.ctc)}</td><td className="rt">{R(r.gross)}</td>
-              <td className="rt">{R(r.tds)}</td><td className="rt">{R(r.ret)}</td><td className="rt">{R(r.erpf)}</td><td className="rt">{R(r.epf)}</td>
-              <td className="rt">{R(r.other)}</td><td className="rt">{R(r.bonus)}</td><td className="rt"><b>{R(r.net)}</b></td><td>{mName(nextM(r.m))}</td>
-              <td className="rt">{ra > 0 ? <>{R(ra)}{r.net - ra > 1 && <small className="muted" style={{ display: 'block' }}>{R(r.net - ra)} to map</small>}</> : <span className="muted small">Not mapped yet</span>}</td>
+        <div className="pc-wrap"><table className="ppl-t pc-plain dash-tbl click-tbl">
+          <thead><tr><th>Month</th><th className="rt">Headcount</th><th className="rt">Employer CTC</th><th className="rt">Gross payroll</th><th className="rt">TDS</th><th className="rt">Retention</th><th className="rt">Employer PF</th><th className="rt">Employee PF</th><th className="rt">Other deductions</th><th className="rt">Bonus</th><th className="rt">Retention release</th><th className="rt">Net payable</th><th>Net payable month</th><th className="rt">Net payable released</th></tr></thead>
+          <tbody>{have.map((r) => { const ra = relAmt.get(r.m) ?? 0; const h = `/paycalc/overview/${r.m}`; const C = ({ children, cls }: { children: React.ReactNode; cls?: string }) => <td className={cls}><Link href={h}>{children}</Link></td>; return (
+            <tr key={r.m} className="click">
+              <C><b>{mName(r.m)}</b></C><C cls="rt">{r.heads}</C><C cls="rt">{R(r.ctc)}</C><C cls="rt">{R(r.gross)}</C>
+              <C cls="rt">{R(r.tds)}</C><C cls="rt">{R(r.ret)}</C><C cls="rt">{R(r.erpf)}</C><C cls="rt">{R(r.epf)}</C>
+              <C cls="rt">{R(r.other)}</C><C cls="rt">{R(r.bonus)}</C><C cls="rt">{R(r.relret)}</C><C cls="rt"><b>{R(r.net)}</b></C><C>{mName(nextM(r.m))}</C>
+              <C cls="rt">{ra > 0 ? <>{R(ra)}{r.net - ra > 1 && <small className="muted" style={{ display: 'block' }}>{R(r.net - ra)} to map</small>}</> : <span className="muted small">Not mapped yet</span>}</C>
             </tr>); })}</tbody>
-          <tfoot><tr><td><b>Total</b></td><td className="rt">{heads}</td><td className="rt">{R(T.ctc)}</td><td className="rt">{R(T.gross)}</td><td className="rt">{R(T.tds)}</td><td className="rt">{R(T.ret)}</td><td className="rt">{R(T.erpf)}</td><td className="rt">{R(T.epf)}</td><td className="rt">{R(T.other)}</td><td className="rt">{R(T.bonus)}</td><td className="rt"><b>{R(T.net)}</b></td><td></td><td className="rt">{R(have.reduce((t, r) => t + (relAmt.get(r.m) ?? 0), 0))}</td></tr></tfoot>
+          <tfoot>{(() => { const h = `/paycalc/overview/all?ms=${have.map((r) => r.m).join(',')}`; const C = ({ children, cls }: { children?: React.ReactNode; cls?: string }) => <td className={cls}><Link href={h}>{children}</Link></td>; return (
+            <tr className="click"><C><b>Total</b></C><C cls="rt">{heads}</C><C cls="rt">{R(T.ctc)}</C><C cls="rt">{R(T.gross)}</C><C cls="rt">{R(T.tds)}</C><C cls="rt">{R(T.ret)}</C><C cls="rt">{R(T.erpf)}</C><C cls="rt">{R(T.epf)}</C><C cls="rt">{R(T.other)}</C><C cls="rt">{R(T.bonus)}</C><C cls="rt">{R(T.relret)}</C><C cls="rt"><b>{R(T.net)}</b></C><C />
+              <C cls="rt">{R(have.reduce((t, r) => t + (relAmt.get(r.m) ?? 0), 0))}</C></tr>); })()}</tfoot>
         </table></div>
       </Card>
       <div className="dash-row">

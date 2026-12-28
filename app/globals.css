@@ -1266,3 +1266,7 @@ span.pc-st { display: inline-block; }
 .kp.hero { background: linear-gradient(145deg, #2A5BD6, #17308A); border-color: transparent; } .kp.hero .kp-top span, .kp.hero .kp-mid small { color: #C9D8FF; } .kp.hero b { color: #fff; }
 .kp.hero .kp-top i { background: #fff; color: #1F3FA8; } .kp.hero .kp-bars u { background: rgba(255,255,255,.25); } .kp.hero .kp-bars u.on { background: #fff; }
 @media (max-width: 1100px) { .kp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Clickable rows: the whole row is a link. */
+.click-tbl td { padding: 0; } .click-tbl td a { display: block; padding: 9px 7px; color: inherit; text-decoration: none; }
+.click-tbl tr.click:hover td { background: #EEF3FF; cursor: pointer; } .click-tbl tr.click:hover td a { color: #1F3FA8; }
