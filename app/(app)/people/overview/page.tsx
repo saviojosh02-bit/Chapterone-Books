@@ -5,6 +5,7 @@ import { BUSINESS_UNITS, WORK_TYPES, inr, initials, monthLabel } from '@/lib/peo
 import { Card, Donut, HBars, Kpi } from '@/components/dash/Dash';
 import { fmt } from '@/lib/paycalc';
 import ScrollIntoView from '@/components/ScrollIntoView';
+import EmployeePicker from '@/components/EmployeePicker';
 
 export const metadata = { title: 'Employee dashboard · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
@@ -100,12 +101,23 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
         <Kpi tone={expired.length ? 'warn' : undefined} href={expired.length ? ik('expired') : '/people/overview?tab=attention#tabs'} label="Contracts expired" value={expired.length} sub="past expiry date" />
         <Kpi tone={noBank.length ? 'warn' : undefined} href={noBank.length ? ik('bank') : '/people/overview?tab=attention#tabs'} label="Bank details missing" value={noBank.length} sub="active people" />
         <Kpi tone={new Set([...noEmail, ...noMobile]).size ? 'warn' : undefined} href={noEmail.length ? ik('email') : noMobile.length ? ik('mobile') : '/people/overview?tab=attention#tabs'} label="Email or mobile missing" value={new Set([...noEmail, ...noMobile]).size} sub="active people" />
-        <Kpi href="/paycalc/overview" label="Employer CTC" value={R(pm?.ctc ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
-        <Kpi href="/paycalc/overview" label="Gross payroll" value={R(pm?.gross ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
-        <Kpi href="/paycalc/overview" label="Net payable" value={R(pm?.net ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
-        <Kpi href="/paycalc/overview" label="Average CTC" value={pm?.n ? R((pm.ctc) / pm.n) : '–'} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
-        <Kpi href="/paycalc/overview" label="On payroll" value={pm?.n ?? 0} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
-        <Kpi href="/people?status=Active" label="Retention held" value={inr(held)} sub="active people" />
+      </div>
+      <div className="dash-kpis six" id="kpis">
+        {emp ? <>
+          <Kpi href={`/people/${emp.sid}`} label="Employer CTC" value={R(PT.ctc)} sub={`${emp.name} · ${pay.length} month${pay.length === 1 ? '' : 's'}`} />
+          <Kpi href={`/people/${emp.sid}`} label="Gross payroll" value={R(PT.gross)} sub="all months" />
+          <Kpi href={`/people/${emp.sid}`} label="Net payable" value={R(PT.net)} sub={PT.released > 0 ? `${R(PT.released)} released` : 'not mapped yet'} />
+          <Kpi href={`/people/${emp.sid}`} label="Average CTC" value={pay.length ? R(PT.ctc / pay.length) : '–'} sub="per month" />
+          <Kpi href={`/people/${emp.sid}`} label="Months on payroll" value={pay.length} sub={pay.length ? `${mLong(pay[0].m)} to ${mLong(pay[pay.length - 1].m)}` : 'no payroll yet'} />
+          <Kpi href={`/people/${emp.sid}`} label="Retention held" value={inr(emp.held)} sub={emp.status} />
+        </> : <>
+          <Kpi href="/paycalc/overview" label="Employer CTC" value={R(pm?.ctc ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
+          <Kpi href="/paycalc/overview" label="Gross payroll" value={R(pm?.gross ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
+          <Kpi href="/paycalc/overview" label="Net payable" value={R(pm?.net ?? 0)} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
+          <Kpi href="/paycalc/overview" label="Average CTC" value={pm?.n ? R(pm.ctc / pm.n) : '–'} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
+          <Kpi href="/paycalc/overview" label="On payroll" value={pm?.n ?? 0} sub={pm?.m ? mLong(pm.m) : 'no payroll yet'} />
+          <Kpi href="/people?status=Active" label="Retention held" value={inr(held)} sub="active people" />
+        </>}
       </div>
       <nav className="emp-tabs" id="tabs" aria-label="Employee dashboard sections">
         {TABS.map(([k, l]) => <Link key={k} href={`/people/overview?tab=${k}#tabs`} scroll={false} className={tab === k ? 'on' : ''}>{l}</Link>)}
@@ -122,12 +134,10 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
       </div>}
       {tab === 'people' && <>
       <div id="find"><Card title="Find an employee" sub="Search by name, ID or email to see their payroll.">
-        <form method="get" action="/people/overview" className="ppl-filters emp-search" style={{ margin: '0 0 12px' }}>
-          <input name="q" defaultValue={sp.q ?? ''} list="emp-names" placeholder="Search an employee to see their payroll" aria-label="Search an employee" autoComplete="off" />
-          <datalist id="emp-names">{all.map((r) => <option key={r.sid} value={`${r.name} (${r.sid})`} />)}</datalist>
-          <button className="btn ghost sm" type="submit">Search</button>
+        <div className="ppl-filters emp-search" style={{ margin: '0 0 12px' }}>
+          <EmployeePicker people={all.map((r) => ({ sid: r.sid, name: r.name, sub: r.role || r.work_type }))} initial={emp ? `${emp.name} (${emp.sid})` : sp.q ?? ''} />
           {(sp.q || sp.emp) && <Link className="btn ghost sm" href="/people/overview">Clear</Link>}
-        </form>
+        </div>
       {(sp.q || sp.emp) && !found.length && <div className="muted" style={{ marginBottom: 14 }}>No employee matches “{sp.q}”.</div>}
       {found.length > 1 && <div className="emp-pick"><div className="muted small" style={{ margin: "0 0 6px" }}>{found.length} matches. Pick one.</div><ul className="dash-list">{found.map((r) => <li key={r.sid}><Link href={`/people/overview?emp=${r.sid}`}><span className="ppl-av">{initials(r.name)}</span><span><b>{r.name}</b> <small className="muted">{r.sid} · {r.role || r.work_type} · {r.bu}</small></span><span className="go">↗</span></Link></li>)}</ul></div>}
       {emp && <div className="emp-result">
@@ -139,7 +149,7 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
           <tfoot><tr><td><b>Total</b></td><td className="rt">{R(PT.ctc)}</td><td className="rt">{R(PT.gross)}</td><td className="rt">{R(PT.tds)}</td><td className="rt">{R(PT.ret)}</td><td className="rt">{R(PT.erpf)}</td><td className="rt">{R(PT.epf)}</td><td className="rt">{R(PT.pt)}</td><td className="rt">{R(PT.lwf)}</td><td className="rt">{R(PT.other)}</td><td className="rt">{R(PT.bonus)}</td><td className="rt">{R(PT.relret)}</td><td className="rt"><b>{R(PT.net)}</b></td><td /><td className="rt">{R(PT.released)}</td></tr></tfoot>
         </table></div>}
       </div>}
-        {(sp.q || sp.emp) && <ScrollIntoView id="find" />}
+        {(sp.q || sp.emp) && <ScrollIntoView id="kpis" />}
       </Card></div>
       <div className="dash-row even">
         <Card title="By work type" sub="Active people">
