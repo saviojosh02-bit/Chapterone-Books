@@ -1,6 +1,6 @@
 /** The four workspaces (modules) and which pages belong to each. */
 export type WsKey = 'finance' | 'insights' | 'people' | 'projects';
-export type NavItem = { href: string; label: string; match: string[]; keepMonth?: boolean; icon?: string; exact?: boolean };
+export type NavItem = { href: string; label: string; match: string[]; keepMonth?: boolean; icon?: string; exact?: boolean; sub?: boolean };
 export type Workspace = { key: WsKey; name: string; short: string; blurb: string; home: string; icon: string[]; nav: NavItem[] };
 
 export const WORKSPACES: Workspace[] = [
@@ -31,7 +31,7 @@ export const WORKSPACES: Workspace[] = [
     nav: [
       { href: '/paycalc/overview', label: 'Overview', match: [], exact: true, icon: 'grid' },
       { href: '/people/overview', label: 'Employee dashboard', match: [], exact: true, icon: 'grid' },
-      { href: '/people', label: 'Employees', match: ['/people'], icon: 'users' },
+      { href: '/people', label: 'Employees', match: ['/people'], icon: 'users', sub: true },
       { href: '/paycalc', label: 'Payroll calculation', match: ['/paycalc'], exact: true, icon: 'receipt' },
       { href: '/paycalc/dashboard', label: 'Payroll dashboard', match: [], exact: true, icon: 'grid' },
       { href: '/paycalc/history', label: 'Calculation history', match: [], exact: true, icon: 'archive' },
