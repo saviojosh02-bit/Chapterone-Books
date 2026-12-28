@@ -20,7 +20,7 @@ const mName = (m: string) => MN[Number(m.slice(5)) - 1];
 const fyLabel = (fy: string) => `FY ${2000 + Number(fy.slice(2, 4))}-${2000 + Number(fy.slice(5, 7))}`;
 const BU: Record<string, string> = { 'Connectadot Learning': 'Connectadot', 'Artico The School': 'Artico', 'Clef Music Learning': 'Clefverse', Pitone: 'Pitone', 'Chapterone Academy': 'Chapterone' };
 
-type Sum = { m: string; heads: number; ctc: number; gross: number; tds: number; ret: number; epf: number; erpf: number; other: number; bonus: number; relret: number; net: number };
+type Sum = { m: string; heads: number; ctc: number; gross: number; tds: number; ret: number; epf: number; erpf: number; other: number; pt: number; lwf: number; bonus: number; relret: number; net: number };
 const num = (k: string) => sql`COALESCE((data->>${k})::numeric, 0)`;
 /** Employer CTC: the stored figure, or gross plus employer PF where an older register row has none. */
 const ctc = sql`CASE WHEN COALESCE((data->>'ctc')::numeric, 0) > 0 THEN (data->>'ctc')::numeric ELSE COALESCE((data->>'gross')::numeric, 0) + COALESCE((data->>'erpf')::numeric, 0) END`;
@@ -43,10 +43,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const byMonth = await sql<Sum[]>`
     SELECT m, count(DISTINCT sid)::int AS heads, sum(${ctc})::float AS ctc, sum(${num('gross')})::float AS gross, sum(${num('tds')})::float AS tds,
       sum(${num('ret')})::float AS ret, sum(${num('epf')})::float AS epf, sum(${num('erpf')})::float AS erpf,
-      sum(${num('oded')} + ${num('pt')} + ${num('lwf')} + ${num('oc')})::float AS other, sum(${num('allow')})::float AS bonus, sum(${num('rel')})::float AS relret, sum(${num('net')})::float AS net
+      sum(${num('oded')} + ${num('oc')})::float AS other, sum(${num('pt')})::float AS pt, sum(${num('lwf')})::float AS lwf, sum(${num('allow')})::float AS bonus, sum(${num('rel')})::float AS relret, sum(${num('net')})::float AS net
     FROM fin_payslip WHERE fy = ${fy} AND COALESCE(data->>'appr', '') <> 'Draft' GROUP BY m ORDER BY m`;
   const have = byMonth.filter((r) => pm.includes(r.m));
-  const T = have.reduce((t, r) => ({ ctc: t.ctc + r.ctc, gross: t.gross + r.gross, tds: t.tds + r.tds, ret: t.ret + r.ret, epf: t.epf + r.epf, erpf: t.erpf + r.erpf, other: t.other + r.other, bonus: t.bonus + r.bonus, relret: t.relret + r.relret, net: t.net + r.net }), { ctc: 0, gross: 0, tds: 0, ret: 0, epf: 0, erpf: 0, other: 0, bonus: 0, relret: 0, net: 0 });
+  const T = have.reduce((t, r) => ({ ctc: t.ctc + r.ctc, gross: t.gross + r.gross, tds: t.tds + r.tds, ret: t.ret + r.ret, epf: t.epf + r.epf, erpf: t.erpf + r.erpf, other: t.other + r.other, pt: t.pt + r.pt, lwf: t.lwf + r.lwf, bonus: t.bonus + r.bonus, relret: t.relret + r.relret, net: t.net + r.net }), { ctc: 0, gross: 0, tds: 0, ret: 0, epf: 0, erpf: 0, other: 0, pt: 0, lwf: 0, bonus: 0, relret: 0, net: 0 });
   // Net payable released = bank payments mapped to the payslip + salary advance allocated to that person and month
   // (an advance is paid early, so its cash leaves the bank in another month, but it still settles that month's net payable).
   // Never more than the payslip's net.
@@ -63,7 +63,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const [{ heads }] = await sql<{ heads: number }[]>`SELECT count(DISTINCT sid)::int AS heads FROM fin_payslip WHERE fy = ${fy} AND m = ANY(${pm}) AND COALESCE(data->>'appr', '') <> 'Draft'`;
   const buRows = await sql<{ bu: string; ctc: number; n: number }[]>`SELECT COALESCE(data->>'bu', '') AS bu, sum(${ctc})::float AS ctc, count(DISTINCT sid)::int AS n FROM fin_payslip WHERE fy = ${fy} AND m = ANY(${pm}) AND COALESCE(data->>'appr', '') <> 'Draft' GROUP BY 1 ORDER BY 2 DESC`;
   const [{ active }] = await sql<{ active: number }[]>`SELECT count(*)::int AS active FROM fin_employee WHERE status = 'Active'`;
-  const ded = T.tds + T.ret + T.epf + T.other;
+  const ded = T.tds + T.ret + T.epf + T.other + T.pt + T.lwf;
   const last = have[have.length - 1];
   const q = (o: Record<string, string>) => `/paycalc/overview?${new URLSearchParams({ fy, m: mSel, q: qSel, ...o }).toString()}`;
   const rel = !have.length ? '' : have.length === 1 ? mName(nextM(have[0].m)) : `${mName(nextM(have[0].m))} to ${mName(nextM(last.m))}`;
@@ -117,16 +117,16 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <Card title="Payroll by month" className="dash-tblcard">
         <div style={{ margin: '0 0 12px' }}><Filters id="f-tbl" /></div>
         <div className="pc-wrap"><table className="ppl-t pc-plain dash-tbl click-tbl">
-          <thead><tr><th>Month</th><th className="rt">Headcount</th><th className="rt">Employer CTC</th><th className="rt">Gross payroll</th><th className="rt">TDS</th><th className="rt">Retention</th><th className="rt">Employer PF</th><th className="rt">Employee PF</th><th className="rt">Other deductions</th><th className="rt">Bonus</th><th className="rt">Retention release</th><th className="rt">Net payable</th><th>Net payable month</th><th className="rt">Net payable released</th></tr></thead>
+          <thead><tr><th>Month</th><th className="rt">Headcount</th><th className="rt">Employer CTC</th><th className="rt">Gross payroll</th><th className="rt">TDS</th><th className="rt">Retention</th><th className="rt">Employer PF</th><th className="rt">Employee PF</th><th className="rt">Professional tax</th><th className="rt">Labour welfare fund</th><th className="rt">Other deductions</th><th className="rt">Bonus</th><th className="rt">Retention release</th><th className="rt">Net payable</th><th>Net payable month</th><th className="rt">Net payable released</th></tr></thead>
           <tbody>{have.map((r) => { const ra = relAmt.get(r.m) ?? 0; const h = `/paycalc/overview/${r.m}`; const C = ({ children, cls }: { children: React.ReactNode; cls?: string }) => <td className={cls}><Link href={h}>{children}</Link></td>; return (
             <tr key={r.m} className="click">
               <C><b>{mName(r.m)}</b></C><C cls="rt">{r.heads}</C><C cls="rt">{R(r.ctc)}</C><C cls="rt">{R(r.gross)}</C>
               <C cls="rt">{R(r.tds)}</C><C cls="rt">{R(r.ret)}</C><C cls="rt">{R(r.erpf)}</C><C cls="rt">{R(r.epf)}</C>
-              <C cls="rt">{R(r.other)}</C><C cls="rt">{R(r.bonus)}</C><C cls="rt">{R(r.relret)}</C><C cls="rt"><b>{R(r.net)}</b></C><C>{mName(nextM(r.m))}</C>
+              <C cls="rt">{R(r.pt)}</C><C cls="rt">{R(r.lwf)}</C><C cls="rt">{R(r.other)}</C><C cls="rt">{R(r.bonus)}</C><C cls="rt">{R(r.relret)}</C><C cls="rt"><b>{R(r.net)}</b></C><C>{mName(nextM(r.m))}</C>
               <C cls="rt">{ra > 0 ? <>{R(ra)}{r.net - ra > 1 && <small className="muted" style={{ display: 'block' }}>{R(r.net - ra)} to map</small>}</> : <span className="muted small">Not mapped yet</span>}</C>
             </tr>); })}</tbody>
           <tfoot>{(() => { const h = `/paycalc/overview/all?ms=${have.map((r) => r.m).join(',')}`; const C = ({ children, cls }: { children?: React.ReactNode; cls?: string }) => <td className={cls}><Link href={h}>{children}</Link></td>; return (
-            <tr className="click"><C><b>Total</b></C><C cls="rt">{heads}</C><C cls="rt">{R(T.ctc)}</C><C cls="rt">{R(T.gross)}</C><C cls="rt">{R(T.tds)}</C><C cls="rt">{R(T.ret)}</C><C cls="rt">{R(T.erpf)}</C><C cls="rt">{R(T.epf)}</C><C cls="rt">{R(T.other)}</C><C cls="rt">{R(T.bonus)}</C><C cls="rt">{R(T.relret)}</C><C cls="rt"><b>{R(T.net)}</b></C><C />
+            <tr className="click"><C><b>Total</b></C><C cls="rt">{heads}</C><C cls="rt">{R(T.ctc)}</C><C cls="rt">{R(T.gross)}</C><C cls="rt">{R(T.tds)}</C><C cls="rt">{R(T.ret)}</C><C cls="rt">{R(T.erpf)}</C><C cls="rt">{R(T.epf)}</C><C cls="rt">{R(T.pt)}</C><C cls="rt">{R(T.lwf)}</C><C cls="rt">{R(T.other)}</C><C cls="rt">{R(T.bonus)}</C><C cls="rt">{R(T.relret)}</C><C cls="rt"><b>{R(T.net)}</b></C><C />
               <C cls="rt">{R(have.reduce((t, r) => t + (relAmt.get(r.m) ?? 0), 0))}</C></tr>); })()}</tfoot>
         </table></div>
       </Card>
@@ -138,7 +138,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <Donut centre={lakh(T.gross)} centreSub="gross payroll" slices={[
             { label: 'Net payable', value: Math.round(T.net), href: '/payroll' }, { label: 'TDS', value: Math.round(T.tds), href: '/payroll' },
             { label: 'Retention', value: Math.round(T.ret), href: '/payroll' }, { label: 'Employee PF', value: Math.round(T.epf), href: '/payroll' },
-            { label: 'Other deductions', value: Math.round(T.other), href: '/payroll' }].filter((s) => s.value > 0)} />
+            { label: 'Other deductions', value: Math.round(T.other + T.pt + T.lwf), href: '/payroll' }].filter((s) => s.value > 0)} />
         </Card>
       </div>
 
