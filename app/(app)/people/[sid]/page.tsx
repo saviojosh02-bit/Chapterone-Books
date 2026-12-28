@@ -4,6 +4,9 @@ import { sql } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { FIELDS, forViewer, inr, initials, monthLabel, dateLabel, fyOf, type Employee } from '@/lib/people';
 import EmployeeEdit from '@/components/people/EmployeeEdit';
+import LiveFilters from '@/components/LiveFilters';
+import EmpPayTable from '@/components/EmpPayTable';
+import { loadEmpPay } from '@/lib/empPay';
 import ConfigCard from '@/components/payroll/ConfigCard';
 import { loadConfs, loadPolicies, loadRules } from '@/lib/payentryDb';
 import { agreedGross, deriveEntry, matchRule, resolvePay, BLANK_IN } from '@/lib/payentry';
@@ -11,8 +14,8 @@ import { agreedGross, deriveEntry, matchRule, resolvePay, BLANK_IN } from '@/lib
 export const dynamic = 'force-dynamic';
 type Slip = { m: string; fy: string; bu: string | null; gross: number; tds: number; ret: number; pf: number; other: number; net: number; rel: number; pst: string | null };
 
-export default async function Profile({ params, searchParams }: { params: Promise<{ sid: string }>; searchParams: Promise<{ tab?: string }> }) {
-  const { sid } = await params; const { tab = 'general' } = await searchParams;
+export default async function Profile({ params, searchParams }: { params: Promise<{ sid: string }>; searchParams: Promise<{ tab?: string; fy?: string }> }) {
+  const { sid } = await params; const { tab = 'general', fy } = await searchParams;
   const user = await requireUser(); const admin = user.role === 'admin';
   const [row] = await sql<Employee[]>`SELECT sid, name, status, work_type, role, bu, data FROM fin_employee WHERE sid = ${sid}`;
   if (!row) notFound();
@@ -32,7 +35,11 @@ export default async function Profile({ params, searchParams }: { params: Promis
   })() : null;
   const tabs = [['general', 'General'], ['payroll', 'Payroll'], ['retention', 'Retention'], ...(admin ? [['bank', 'Bank & ID']] : [])];
   const cur = fyOf(new Date().toISOString().slice(0, 7));
-  const fyNow = slips.some((s) => s.fy === cur) ? cur : slips[0]?.fy ?? cur;
+  const fyList = [...new Set([cur, ...slips.map((x) => x.fy)])].sort().reverse();
+  const fyNow = fy && fyList.includes(fy) ? fy : cur;
+  const fyName = (f: string) => { const m = /^FY(\d\d)-(\d\d)$/.exec(f); return m ? `FY 20${m[1]}-20${m[2]}` : f; };
+  const payAll = tab === 'payroll' ? await loadEmpPay(sid) : [];
+  const payFy = payAll.filter((x) => x.fy === fyNow);
   const ytd = slips.filter((s) => s.fy === fyNow);
   const sum = (a: Slip[], k: keyof Slip) => a.reduce((s, x) => s + (Number(x[k]) || 0), 0);
   const last12 = slips.slice(0, 12);
@@ -73,24 +80,28 @@ export default async function Profile({ params, searchParams }: { params: Promis
           <div className="ppl-stat"><span>Last payslip</span><b>{slips[0] ? inr(slips[0].net) : '–'}</b><small>{slips[0] ? `${monthLabel(slips[0].m)} · ${slips[0].pst ?? ''}` : 'none yet'}</small></div>
           <div className="ppl-stat"><span>Deductions · {fyNow}</span><b>{inr(ytd.reduce((s, x) => s + ded(x), 0))}</b><small>TDS, retention, PF, PT, other</small></div>
         </div>
-        <div className="card"><div className="tbl-wrap"><table className="ppl-t">
-          <thead><tr><th>Payroll month</th><th>Business unit</th><th className="num">Gross</th><th className="num">Deductions</th><th className="num">Net</th><th>Status</th></tr></thead>
-          <tbody>{slips.map((s) => <tr key={s.m + s.bu}><td>{monthLabel(s.m)}</td><td>{s.bu ?? '–'}</td><td className="num">{inr(s.gross)}</td><td className="num">{ded(s) ? inr(ded(s)) : '–'}</td><td className="num"><b>{inr(s.net)}</b></td><td><span className={`pill ${/^Paid/.test(s.pst ?? '') ? 'ok' : 'warn'}`}>{/^Paid - hist/.test(s.pst ?? '') ? 'Paid' : s.pst || 'Pending'}</span></td></tr>)}
-            {!slips.length && <tr><td colSpan={6} className="muted" style={{ padding: 24, textAlign: 'center' }}>No payslips yet.</td></tr>}</tbody>
-        </table></div></div>
+        <div className="card">
+          <LiveFilters className="ppl-filters" keep={{ tab: 'payroll' }}>
+            <select name="fy" defaultValue={fyNow} aria-label="Period">{fyList.map((f) => <option key={f} value={f}>{fyName(f)}</option>)}</select>
+          </LiveFilters>
+          <EmpPayTable pay={payFy} yearless />
+        </div>
       </>}
 
       {tab === 'retention' && <>
         <div className="ppl-stats">
-          <div className="ppl-stat"><span>Total retention cut</span><b>{inr(sum(slips, 'ret'))}</b><small>FY25-26 and FY26-27</small></div>
-          <div className="ppl-stat"><span>Released</span><b>{inr(sum(slips, 'rel'))}</b><small>paid back</small></div>
-          <div className="ppl-stat"><span>Balance held</span><b>{inr(held)}</b><small>{e.status === 'Inactive' && held > 0 ? 'to settle: person is inactive' : 'still with the company'}</small></div>
+          <div className="ppl-stat"><span>Total retention benefit</span><b>{inr(sum(slips, 'ret'))}</b><small>FY25-26 and FY26-27</small></div>
+          <div className="ppl-stat"><span>Released</span><b>{inr(sum(slips, 'rel'))}</b></div>
+          <div className="ppl-stat"><span>Balance held</span><b>{inr(held)}</b>{e.status === 'Inactive' && held > 0 && <small>to settle: person is inactive</small>}</div>
         </div>
-        <div className="card"><div className="tbl-wrap"><table className="ppl-t">
-          <thead><tr><th>Payroll month</th><th className="num">Cut</th><th className="num">Released</th><th className="num">Running balance</th></tr></thead>
-          <tbody>{(() => { let b = 0; const asc = [...slips].reverse().map((s) => { b += s.ret - s.rel; return { ...s, b }; }).filter((s) => s.ret || s.rel).reverse(); return asc.map((s) => <tr key={s.m + s.bu}><td>{monthLabel(s.m)}</td><td className="num">{s.ret ? inr(s.ret) : '–'}</td><td className="num">{s.rel ? inr(s.rel) : '–'}</td><td className="num">{inr(s.b)}</td></tr>); })()}
-            {!slips.some((s) => s.ret || s.rel) && <tr><td colSpan={4} className="muted" style={{ padding: 24, textAlign: 'center' }}>No retention has been cut for this person.</td></tr>}</tbody>
-        </table></div></div>
+        <div className="card">{(() => {
+          let tr = 0, b = 0;
+          const rows = [...slips].reverse().filter((x) => x.ret || x.rel).map((x) => { tr += x.rel; b += x.ret - x.rel; return { ...x, tr, b }; });
+          if (!rows.length) return <div className="muted small">No retention has been cut for this person.</div>;
+          return <div className="pc-wrap"><table className="ppl-t pc-plain dash-tbl"><thead><tr><th>Payroll month</th><th className="rt">Retention</th><th className="rt">Released</th><th className="rt">Total released</th><th className="rt">Balance</th></tr></thead>
+            <tbody>{rows.map((x) => <tr key={x.m + x.bu}><td><b>{monthLabel(x.m)}</b></td><td className="rt">{x.ret ? inr(x.ret) : '–'}</td><td className="rt">{x.rel ? inr(x.rel) : '–'}</td><td className="rt">{x.tr ? inr(x.tr) : '–'}</td><td className="rt"><b>{inr(x.b)}</b></td></tr>)}</tbody>
+            <tfoot><tr><td><b>Total</b></td><td className="rt">{inr(sum(slips, 'ret'))}</td><td className="rt">{inr(sum(slips, 'rel'))}</td><td className="rt">{inr(sum(slips, 'rel'))}</td><td className="rt"><b>{inr(held)}</b></td></tr></tfoot></table></div>;
+        })()}</div>
       </>}
 
       {tab === 'bank' && admin && <div className="ppl-cols">{grid('id', 'Tax and statutory IDs')}{grid('bank', 'Bank account')}

@@ -7,6 +7,8 @@ import { fmt } from '@/lib/paycalc';
 import ScrollIntoView from '@/components/ScrollIntoView';
 import EmployeePicker from '@/components/EmployeePicker';
 import FyFilter from '@/components/FyFilter';
+import EmpPayTable from '@/components/EmpPayTable';
+import { loadEmpPay, type Pay } from '@/lib/empPay';
 
 export const metadata = { title: 'Employee dashboard · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
@@ -18,7 +20,6 @@ const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Aug
 const nextM = (m: string) => { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`; };
 const mLong = (m: string) => `${MN[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const R = (n: number) => (n ? fmt(Math.round(n)) : '–');
-type Pay = { m: string; fy: string; ctc: number; gross: number; tds: number; ret: number; erpf: number; epf: number; pt: number; lwf: number; other: number; bonus: number; relret: number; net: number; released: number };
 
 export default async function EmpDash({ searchParams }: { searchParams: Promise<{ issue?: string; q?: string; emp?: string; tab?: string; efy?: string }> }) {
   await requireUser();
@@ -66,20 +67,7 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
   const emp = found.length === 1 ? found[0] : null;
   let payAll: Pay[] = [];
   if (emp) {
-    payAll = await sql<Pay[]>`
-      WITH ap AS (SELECT x.pid, sum(COALESCE((k.data->'pamt'->>x.pid)::numeric, 0)) a, bool_or(k.data->'pamt'->>x.pid IS NULL) nopamt
-        FROM fin_bank_map k, jsonb_array_elements_text(k.data->'pay') x(pid) WHERE k.data->>'cls' = 'pay' GROUP BY x.pid),
-      av AS (SELECT e->>'m' m, sum((e->>'amt')::numeric) a FROM fin_bank_map k, jsonb_array_elements(COALESCE(k.data->'advm', '[]'::jsonb)) e
-        WHERE k.data->>'cls' = 'adv' AND k.data->>'sid' = ${emp.sid} GROUP BY 1)
-      SELECT p.m, p.fy,
-        (CASE WHEN COALESCE((p.data->>'ctc')::numeric, 0) > 0 THEN (p.data->>'ctc')::numeric ELSE COALESCE((p.data->>'gross')::numeric, 0) + COALESCE((p.data->>'erpf')::numeric, 0) END)::float AS ctc,
-        COALESCE((p.data->>'gross')::numeric, 0)::float AS gross, COALESCE((p.data->>'tds')::numeric, 0)::float AS tds, COALESCE((p.data->>'ret')::numeric, 0)::float AS ret,
-        COALESCE((p.data->>'erpf')::numeric, 0)::float AS erpf, COALESCE((p.data->>'epf')::numeric, 0)::float AS epf, COALESCE((p.data->>'pt')::numeric, 0)::float AS pt, COALESCE((p.data->>'lwf')::numeric, 0)::float AS lwf,
-        (COALESCE((p.data->>'oded')::numeric, 0) + COALESCE((p.data->>'oc')::numeric, 0))::float AS other, COALESCE((p.data->>'allow')::numeric, 0)::float AS bonus, COALESCE((p.data->>'rel')::numeric, 0)::float AS relret,
-        COALESCE((p.data->>'net')::numeric, 0)::float AS net,
-        LEAST(COALESCE((p.data->>'net')::numeric, 0), CASE WHEN ap.nopamt THEN COALESCE((p.data->>'net')::numeric, 0) ELSE COALESCE(ap.a, 0) + COALESCE(av.a, 0) END)::float AS released
-      FROM fin_payslip p LEFT JOIN ap ON ap.pid = p.id LEFT JOIN av ON av.m = p.m
-      WHERE p.sid = ${emp.sid} AND COALESCE(p.data->>'appr', '') <> 'Draft' ORDER BY p.m`;
+    payAll = await loadEmpPay(emp.sid);
   }
   const fyLabel = (f: string) => { const m = /^FY(\d\d)-(\d\d)$/.exec(f); return m ? `FY 20${m[1]}-20${m[2]}` : f; };
   const fyList = [...new Set(payAll.map((r) => r.fy))].sort().reverse().map((v) => ({ v, label: fyLabel(v) }));
@@ -148,12 +136,7 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
       {found.length > 1 && <div className="emp-pick"><div className="muted small" style={{ margin: "0 0 6px" }}>{found.length} matches. Pick one.</div><ul className="dash-list">{found.map((r) => <li key={r.sid}><Link href={`/people/overview?emp=${r.sid}`}><span className="ppl-av">{initials(r.name)}</span><span><b>{r.name}</b> <small className="muted">{r.sid} · {r.role || r.work_type} · {r.bu}</small></span><span className="go">↗</span></Link></li>)}</ul></div>}
       {emp && <div className="emp-result">
         <div className="emp-head"><Link href={`/people/${emp.sid}`} className="ppl-who"><span className="ppl-av">{initials(emp.name)}</span><span><b>{emp.name}</b><small>{emp.sid} · {emp.role || emp.work_type} · {emp.bu} · {emp.status}</small></span></Link><Link href={`/people/${emp.sid}`} className="btn ghost sm">Open profile</Link></div>
-        {!pay.length ? <div className="muted small">No payroll in the register for this person yet.</div> :
-        <div className="pc-wrap"><table className="ppl-t pc-plain dash-tbl"><thead><tr><th>Month</th><th className="rt">Employer CTC</th><th className="rt">Gross payroll</th><th className="rt">TDS</th><th className="rt">Retention</th><th className="rt">Employer PF</th><th className="rt">Employee PF</th><th className="rt">Professional tax</th><th className="rt">Labour welfare fund</th><th className="rt">Other deductions</th><th className="rt">Bonus</th><th className="rt">Retention release</th><th className="rt">Net payable</th><th>Net payable month</th><th className="rt">Net payable released</th></tr></thead>
-          <tbody>{pay.map((r) => <tr key={r.m}><td><b>{mLong(r.m)}</b></td><td className="rt">{R(r.ctc)}</td><td className="rt">{R(r.gross)}</td><td className="rt">{R(r.tds)}</td><td className="rt">{R(r.ret)}</td><td className="rt">{R(r.erpf)}</td><td className="rt">{R(r.epf)}</td><td className="rt">{R(r.pt)}</td><td className="rt">{R(r.lwf)}</td><td className="rt">{R(r.other)}</td><td className="rt">{R(r.bonus)}</td><td className="rt">{R(r.relret)}</td><td className="rt"><b>{R(r.net)}</b></td><td>{mLong(nextM(r.m))}</td>
-            <td className="rt">{r.released > 0 ? <>{R(r.released)}{r.net - r.released > 1 && <small className="muted" style={{ display: 'block' }}>{R(r.net - r.released)} to map</small>}</> : <span className="muted small">Not mapped yet</span>}</td></tr>)}</tbody>
-          <tfoot><tr><td><b>Total</b></td><td className="rt">{R(PT.ctc)}</td><td className="rt">{R(PT.gross)}</td><td className="rt">{R(PT.tds)}</td><td className="rt">{R(PT.ret)}</td><td className="rt">{R(PT.erpf)}</td><td className="rt">{R(PT.epf)}</td><td className="rt">{R(PT.pt)}</td><td className="rt">{R(PT.lwf)}</td><td className="rt">{R(PT.other)}</td><td className="rt">{R(PT.bonus)}</td><td className="rt">{R(PT.relret)}</td><td className="rt"><b>{R(PT.net)}</b></td><td /><td className="rt">{R(PT.released)}</td></tr></tfoot>
-        </table></div>}
+        <EmpPayTable pay={pay} />
       </div>}
         {(sp.q || sp.emp) && <ScrollIntoView id="kpis" />}
       </Card></div>
