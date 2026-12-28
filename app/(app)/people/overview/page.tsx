@@ -6,6 +6,7 @@ import { Card, Donut, HBars, Kpi } from '@/components/dash/Dash';
 import { fmt } from '@/lib/paycalc';
 import ScrollIntoView from '@/components/ScrollIntoView';
 import EmployeePicker from '@/components/EmployeePicker';
+import FyFilter from '@/components/FyFilter';
 
 export const metadata = { title: 'Employee dashboard · Chapterone Academy' };
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ const mLong = (m: string) => `${MN[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
 const R = (n: number) => (n ? fmt(Math.round(n)) : '–');
 type Pay = { m: string; fy: string; ctc: number; gross: number; tds: number; ret: number; erpf: number; epf: number; pt: number; lwf: number; other: number; bonus: number; relret: number; net: number; released: number };
 
-export default async function EmpDash({ searchParams }: { searchParams: Promise<{ issue?: string; q?: string; emp?: string; tab?: string }> }) {
+export default async function EmpDash({ searchParams }: { searchParams: Promise<{ issue?: string; q?: string; emp?: string; tab?: string; efy?: string }> }) {
   await requireUser();
   const sp = await searchParams;
   const all = await sql<Row[]>`
@@ -63,9 +64,9 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
   const sidIn = /\((E-[^)]+)\)\s*$/.exec(sp.q ?? '')?.[1];
   const found = sp.emp || sidIn ? all.filter((r) => r.sid === (sp.emp ?? sidIn)) : term ? all.filter((r) => `${r.name} ${r.sid} ${str(r, 'email')}`.toLowerCase().includes(term.toLowerCase())).slice(0, 12) : [];
   const emp = found.length === 1 ? found[0] : null;
-  let pay: Pay[] = [];
+  let payAll: Pay[] = [];
   if (emp) {
-    pay = await sql<Pay[]>`
+    payAll = await sql<Pay[]>`
       WITH ap AS (SELECT x.pid, sum(COALESCE((k.data->'pamt'->>x.pid)::numeric, 0)) a, bool_or(k.data->'pamt'->>x.pid IS NULL) nopamt
         FROM fin_bank_map k, jsonb_array_elements_text(k.data->'pay') x(pid) WHERE k.data->>'cls' = 'pay' GROUP BY x.pid),
       av AS (SELECT e->>'m' m, sum((e->>'amt')::numeric) a FROM fin_bank_map k, jsonb_array_elements(COALESCE(k.data->'advm', '[]'::jsonb)) e
@@ -80,6 +81,10 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
       FROM fin_payslip p LEFT JOIN ap ON ap.pid = p.id LEFT JOIN av ON av.m = p.m
       WHERE p.sid = ${emp.sid} AND COALESCE(p.data->>'appr', '') <> 'Draft' ORDER BY p.m`;
   }
+  const fyLabel = (f: string) => { const m = /^FY(\d\d)-(\d\d)$/.exec(f); return m ? `FY 20${m[1]}-20${m[2]}` : f; };
+  const fyList = [...new Set(payAll.map((r) => r.fy))].sort().reverse().map((v) => ({ v, label: fyLabel(v) }));
+  const efy = fyList.some((f) => f.v === sp.efy) ? sp.efy! : '';
+  const pay = efy ? payAll.filter((r) => r.fy === efy) : payAll;
   const PT = pay.reduce((t, r) => ({ ctc: t.ctc + r.ctc, gross: t.gross + r.gross, tds: t.tds + r.tds, ret: t.ret + r.ret, erpf: t.erpf + r.erpf, epf: t.epf + r.epf, pt: t.pt + r.pt, lwf: t.lwf + r.lwf, other: t.other + r.other, bonus: t.bonus + r.bonus, relret: t.relret + r.relret, net: t.net + r.net, released: t.released + r.released }), { ctc: 0, gross: 0, tds: 0, ret: 0, erpf: 0, epf: 0, pt: 0, lwf: 0, other: 0, bonus: 0, relret: 0, net: 0, released: 0 });
   const TABS = [['people', 'People'], ['units', 'Business units'], ['roles', 'Roles'], ['attention', `Attention (${issues.reduce((t, i) => t + i.people.length, 0)})`]] as const;
   const tab = TABS.some((t) => t[0] === sp.tab) ? sp.tab! : sp.issue ? 'attention' : 'people';
@@ -104,8 +109,8 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
       </div>
       <div className="dash-kpis six" id="kpis">
         {emp ? <>
-          <Kpi href={`/people/${emp.sid}`} label="Employer CTC" value={R(PT.ctc)} sub={`${emp.name} · ${pay.length} month${pay.length === 1 ? '' : 's'}`} />
-          <Kpi href={`/people/${emp.sid}`} label="Gross payroll" value={R(PT.gross)} sub="all months" />
+          <Kpi href={`/people/${emp.sid}`} label="Employer CTC" value={R(PT.ctc)} sub={`${emp.name} · ${pay.length} month${pay.length === 1 ? '' : 's'}${efy ? ' · ' + fyLabel(efy) : ''}`} />
+          <Kpi href={`/people/${emp.sid}`} label="Gross payroll" value={R(PT.gross)} sub={efy ? fyLabel(efy) : 'all months'} />
           <Kpi href={`/people/${emp.sid}`} label="Net payable" value={R(PT.net)} sub={PT.released > 0 ? `${R(PT.released)} released` : 'not mapped yet'} />
           <Kpi href={`/people/${emp.sid}`} label="Average CTC" value={pay.length ? R(PT.ctc / pay.length) : '–'} sub="per month" />
           <Kpi href={`/people/${emp.sid}`} label="Months on payroll" value={pay.length} sub={pay.length ? `${mLong(pay[0].m)} to ${mLong(pay[pay.length - 1].m)}` : 'no payroll yet'} />
@@ -136,6 +141,7 @@ export default async function EmpDash({ searchParams }: { searchParams: Promise<
       <div id="find"><Card title="Find an employee" sub="Search by name, ID or email to see their payroll.">
         <div className="ppl-filters emp-search" style={{ margin: '0 0 12px' }}>
           <EmployeePicker people={all.map((r) => ({ sid: r.sid, name: r.name, sub: r.role || r.work_type }))} initial={emp ? `${emp.name} (${emp.sid})` : sp.q ?? ''} />
+          {emp && fyList.length > 0 && <FyFilter emp={emp.sid} fys={fyList} value={efy} />}
           {(sp.q || sp.emp) && <Link className="btn ghost sm" href="/people/overview">Clear</Link>}
         </div>
       {(sp.q || sp.emp) && !found.length && <div className="muted" style={{ marginBottom: 14 }}>No employee matches “{sp.q}”.</div>}

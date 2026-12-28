@@ -1394,3 +1394,4 @@ html[data-theme="dark"] .rl-s .rl-grp > a.rl-cur + .rl-chev { color: #9fb8ff; }
 .emp-drop li small { color: var(--muted); font-size: 11.5px; }
 .emp-drop li.hi, .emp-drop li:hover { background: rgba(47, 95, 224, .12); }
 .emp-drop li.none { color: var(--muted); cursor: default; }
+.emp-fy { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--bd-e3e8f4); background: var(--bg-ffffff); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
