@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Icon from './Icon';
+import ThemeToggle from './ThemeToggle';
 import { railFor } from '@/lib/workspaces';
 
 /** Slim left rail: the logo (back to the workspace picker), the sections of the workspace you are in, Settings and Sign out. Opens to show names while the mouse is over it. */
@@ -39,6 +40,7 @@ export default function SideRail() {
         </div>
         <div className="rl-f">
           {path.startsWith('/insights/') && <button type="button" title={pinned ? 'Collapse the menu' : 'Keep the menu open'} onClick={togglePin}><span className="rl-ic"><Icon name="grid" size={20} /></span><span className="rl-lb">{pinned ? 'Collapse menu' : 'Keep menu open'}</span></button>}
+          <ThemeToggle variant="rail" />
           <Link href="/settings" title="Settings" className={path.startsWith('/settings') ? 'rl-cur' : ''}><span className={`rl-ic ${path.startsWith('/settings') ? 'on' : ''}`}><Icon name="settings" size={20} /></span><span className="rl-lb">Settings</span></Link>
           <button type="button" title="Sign out" onClick={signOut}><span className="rl-ic"><Icon name="logout" size={20} /></span><span className="rl-lb">Sign out</span></button>
         </div>

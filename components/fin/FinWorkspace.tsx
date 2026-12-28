@@ -68,6 +68,15 @@ export default function FinWorkspace({ view, acct, openImport }: { view: 'bankin
     return () => { dead = true; stop?.(); };
   }, [view, acct, openImport, nonce]);
 
+  // The workspace lives in a shadow root, so the page's theme is passed in as a class on its host element.
+  useEffect(() => {
+    const sync = () => host.current?.classList.toggle('dk', document.documentElement.getAttribute('data-theme') === 'dark');
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => mo.disconnect();
+  }, []);
+
   return (
     <>
       {state === 'loading' && <div className="card" style={{ padding: 24 }}>Loading…</div>}

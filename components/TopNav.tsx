@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Icon from './Icon';
 import PlusButton from './PlusButton';
+import ThemeToggle from './ThemeToggle';
 import { wsForPath } from '@/lib/workspaces';
 
 /** Finance: logo, the sections as pills across the top, then the + button, Settings and Sign out. Other workspaces keep the left rail and only get the action buttons here. */
@@ -41,6 +42,7 @@ export default function TopNav({ awaiting }: { user?: { name: string; email: str
       <div className="tn-act">
         <PlusButton />
         {pill}
+        <ThemeToggle variant="circle" />
         <Link href="/settings" className={`circle ${path.startsWith('/settings') ? 'on' : ''}`} title="Settings" aria-label="Settings"><Icon name="settings" size={16} /></Link>
         <button type="button" className="circle" title="Sign out" aria-label="Sign out" onClick={signOut}><Icon name="logout" size={16} /></button>
       </div>

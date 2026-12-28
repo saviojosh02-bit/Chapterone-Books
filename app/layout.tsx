@@ -8,6 +8,7 @@ import '@fontsource/outfit/500.css';
 import '@fontsource/outfit/600.css';
 import '@fontsource/outfit/700.css';
 import './globals.css';
+import { ThemeFab } from '@/components/ThemeToggle';
 
 export const metadata: Metadata = {
   title: 'Chapterone Books',
@@ -17,8 +18,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN">
-      <body>{children}</body>
+    <html lang="en-IN" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}" }} /></head>
+      <body>{children}<ThemeFab /></body>
     </html>
   );
 }
